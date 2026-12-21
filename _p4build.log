@@ -1,0 +1,7 @@
+
+> duck-race-3d@0.1.0 build
+> tsc --noEmit && vite build
+
+src/App.tsx(18,18): error TS2345: Argument of type 'number' is not assignable to parameter of type 'SetStateAction<8>'.
+src/components/UI/RaceControls.tsx(1,27): error TS6133: 'RaceStatus' is declared but its value is never read.
+src/game/raceEngine.ts(47,11): error TS6133: 'laneSpacing' is declared but its value is never read.

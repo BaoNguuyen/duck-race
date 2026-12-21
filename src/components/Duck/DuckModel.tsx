@@ -135,11 +135,6 @@ export function DuckModel({ gaitState, gaitParams, onInspected }: Props) {
         position={[0, prepared.groundOffset, 0]}
         rotation={[0, yaw, 0]}
       />
-      {/* Forward marker: points along +X so orientation is easy to verify. */}
-      <mesh position={[0.9, 0.55, 0]} rotation={[Math.PI / 2, 0, Math.PI / 2]}>
-        <coneGeometry args={[0.12, 0.5, 12]} />
-        <meshBasicMaterial color="#ff5d5d" />
-      </mesh>
     </group>
   );
 }

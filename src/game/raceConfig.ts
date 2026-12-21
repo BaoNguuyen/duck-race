@@ -24,19 +24,24 @@ export const RACE_CONFIG = {
     width: 60,
     laneCount: 50,
   },
+  scenery: {
+    treeCount: 72,
+    bushCount: 46,
+    cloudCount: 26,
+    hillCount: 7,
+    fencePostSpacing: 6,
+    kerbSegmentLength: 4,
+  },
   race: {
     duckCountMin: 2,
     duckCountMax: 50,
     duckCountDefault: 8,
   },
   camera: {
-    fov: 55,
-    /** Follow distance behind the duck, along the run direction. */
-    distance: 6,
-    height: 3.2,
-    /** Pitch in degrees: negative looks down at the duck's back and hips. */
-    pitchDeg: -18,
-    /** Lerp factor for camera smoothing (higher = stiffer). */
+    fov: 65,
+    distance: 7,
+    height: 3.8,
+    pitchDeg: -16,
     smoothing: 0.08,
   },
   render: {

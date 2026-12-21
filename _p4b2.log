@@ -1,0 +1,5 @@
+
+> duck-race-3d@0.1.0 build
+> tsc --noEmit && vite build
+
+src/game/raceEngine.ts(46,11): error TS6133: 'track' is declared but its value is never read.
