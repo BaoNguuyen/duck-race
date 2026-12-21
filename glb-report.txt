@@ -1,0 +1,268 @@
+generator   : THREE.GLTFExporter r180
+nodes=47 meshes=31 materials=180 skins=0 animations=1 images=0 accessors=342
+--- animations ---
+anim="Walk" channels=13 paths=[rotation,translation] boneTargets=[leg_0, hip_0, knee_0, foot_0, leg_1, hip_1, knee_1, foot_1, body, neck, head, tail]
+--- skins ---
+none
+--- meshes ---
+mesh="undefined" prims=78
+mesh="undefined" prims=23
+mesh="undefined" prims=24
+mesh="undefined" prims=9
+mesh="undefined" prims=1
+mesh="undefined" prims=19
+mesh="undefined" prims=1
+mesh="undefined" prims=40
+mesh="undefined" prims=1
+mesh="undefined" prims=1
+mesh="undefined" prims=1
+mesh="undefined" prims=1
+mesh="undefined" prims=1
+mesh="undefined" prims=1
+mesh="undefined" prims=1
+mesh="undefined" prims=1
+mesh="undefined" prims=1
+mesh="undefined" prims=18
+mesh="undefined" prims=6
+mesh="undefined" prims=1
+mesh="undefined" prims=1
+mesh="undefined" prims=1
+mesh="undefined" prims=1
+mesh="undefined" prims=1
+mesh="undefined" prims=18
+mesh="undefined" prims=6
+mesh="undefined" prims=1
+mesh="undefined" prims=1
+mesh="undefined" prims=1
+mesh="undefined" prims=1
+mesh="undefined" prims=1
+--- materials ---
+mat="796d5d"
+mat="7e7364"
+mat="a6a29a"
+mat="a7a39b"
+mat="a9a59c"
+mat="aca89f"
+mat="aaa69d"
+mat="ada9a0"
+mat="a8a49b"
+mat="aca8a0"
+mat="a7a39a"
+mat="aaa69e"
+mat="7a6e5e"
+mat="7b6f5f"
+mat="817668"
+mat="807567"
+mat="a9a69d"
+mat="aba79e"
+mat="aba79f"
+mat="7c7162"
+mat="807566"
+mat="786c5d"
+mat="aeaaa2"
+mat="b3afa7"
+mat="b2aea7"
+mat="afaba3"
+mat="aba89f"
+mat="7e7264"
+mat="7d7263"
+mat="817769"
+mat="b3afa8"
+mat="b0aca4"
+mat="b4b0a8"
+mat="786d5d"
+mat="b1aea6"
+mat="b1ada5"
+mat="796e5e"
+mat="7f7466"
+mat="b3b0a8"
+mat="b2afa7"
+mat="afaba4"
+mat="786c5c"
+mat="7d7162"
+mat="a9a59d"
+mat="b2aea6"
+mat="827769"
+mat="6e3e2a"
+mat="6d3e2a"
+mat="744b3c"
+mat="6c3d29"
+mat="73493a"
+mat="6d3d2a"
+mat="704230"
+mat="6f412f"
+mat="704231"
+mat="714433"
+mat="764d3f"
+mat="6d3d29"
+mat="754d3e"
+mat="724635"
+mat="764e40"
+mat="744a3b"
+mat="74493a"
+mat="714534"
+mat="724738"
+mat="764f41"
+mat="70412f"
+mat="754b3d"
+mat="6e3f2b"
+mat="724636"
+mat="764e41"
+mat="764d40"
+mat="764f42"
+mat="744a3c"
+mat="6f402e"
+mat="704332"
+mat="775043"
+mat="724737"
+mat="8a8276"
+mat="90887d"
+mat="8c8478"
+mat="8c8579"
+mat="918a7f"
+mat="8b8377"
+mat="8f877c"
+mat="8a8377"
+mat="8b8378"
+mat="3a5fa8"
+mat="8f887c"
+mat="928b80"
+mat="8d8579"
+mat="8e867b"
+mat="8f877b"
+mat="90897e"
+mat="8e867a"
+mat="2a2826"
+mat="292725"
+mat="3f3d3c"
+mat="343231"
+mat="373534"
+mat="928a80"
+mat="8d867a"
+mat="8c8479"
+mat="91897e"
+mat="8e877b"
+mat="8a8277"
+mat="3c3a39"
+mat="454443"
+mat="33312f"
+mat="41403f"
+mat="2d2c2a"
+mat="474645"
+mat="444241"
+mat="3d3c3b"
+mat="363433"
+mat="403e3d"
+mat="383736"
+mat="3c6f4b"
+mat="386d48"
+mat="2e6941"
+mat="366c47"
+mat="2f6a42"
+mat="2e6841"
+mat="3b6f4b"
+mat="40714e"
+mat="3e704d"
+mat="467353"
+mat="2f6941"
+mat="316b43"
+mat="326b44"
+mat="e3e0d8"
+mat="356c46"
+mat="447251"
+mat="3d6f4c"
+mat="437250"
+mat="427250"
+mat="2f6942"
+mat="3f704d"
+mat="3d704c"
+mat="336b45"
+mat="396e49"
+mat="467453"
+mat="3a6e4a"
+mat="457352"
+mat="457353"
+mat="42714f"
+mat="41714f"
+mat="3f704e"
+mat="366d47"
+mat="376d48"
+mat="376d47"
+mat="437251"
+mat="477453"
+mat="306a43"
+mat="306b43"
+mat="346c45"
+mat="366c46"
+mat="3b6e4a"
+mat="3c6f4c"
+mat="427150"
+mat="cfc64e"
+mat="c1b848"
+mat="2a2622"
+mat="989137"
+mat="141110"
+mat="ffffff"
+mat="aaa79e"
+mat="aca9a0"
+mat="e88a30"
+mat="e88d3c"
+mat="e5882d"
+mat="e98e3e"
+mat="e7892e"
+mat="e98f42"
+mat="e88a2e"
+mat="e88c38"
+mat="e88a2f"
+mat="e6892e"
+mat="e98f41"
+mat="e0852c"
+--- node tree (name | mesh | skin | children) ---
+node="duck" mesh=- skin=- children=1
+node="body" mesh=- skin=- children=3
+node="skin" mesh=- skin=- children=5
+node="body_feathers" mesh=0 skin=- children=0
+node="wing" mesh=1 skin=- children=0
+node="wing" mesh=2 skin=- children=0
+node="tail" mesh=- skin=- children=2
+node="tailfeathers" mesh=3 skin=- children=0
+node="curl" mesh=4 skin=- children=0
+node="neck" mesh=- skin=- children=3
+node="neckfeathers" mesh=5 skin=- children=0
+node="collar" mesh=6 skin=- children=0
+node="head" mesh=- skin=- children=10
+node="skull" mesh=7 skin=- children=0
+node="bill" mesh=8 skin=- children=0
+node="bill" mesh=9 skin=- children=0
+node="bill" mesh=10 skin=- children=0
+node="nostril" mesh=11 skin=- children=0
+node="eye_L" mesh=12 skin=- children=0
+node="glint" mesh=13 skin=- children=0
+node="nostril" mesh=14 skin=- children=0
+node="eye_R" mesh=15 skin=- children=0
+node="glint" mesh=16 skin=- children=0
+node="leg_0" mesh=- skin=- children=1
+node="hip_0" mesh=- skin=- children=2
+node="leg" mesh=17 skin=- children=0
+node="knee_0" mesh=- skin=- children=2
+node="leg" mesh=18 skin=- children=0
+node="foot_0" mesh=- skin=- children=1
+node="undefined" mesh=- skin=- children=5
+node="web" mesh=19 skin=- children=0
+node="toe" mesh=20 skin=- children=0
+node="toe" mesh=21 skin=- children=0
+node="toe" mesh=22 skin=- children=0
+node="ankle" mesh=23 skin=- children=0
+node="leg_1" mesh=- skin=- children=1
+node="hip_1" mesh=- skin=- children=2
+node="leg" mesh=24 skin=- children=0
+node="knee_1" mesh=- skin=- children=2
+node="leg" mesh=25 skin=- children=0
+node="foot_1" mesh=- skin=- children=1
+node="undefined" mesh=- skin=- children=5
+node="web" mesh=26 skin=- children=0
+node="toe" mesh=27 skin=- children=0
+node="toe" mesh=28 skin=- children=0
+node="toe" mesh=29 skin=- children=0
+node="ankle" mesh=30 skin=- children=0
+fileBytes=250920 jsonBytes=121740 binBytes=129160
