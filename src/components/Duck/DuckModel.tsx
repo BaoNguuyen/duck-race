@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { useFrame } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { RACE_CONFIG } from '../../game/raceConfig';
+import { buildRig, type DuckRig } from '../../game/duckRig';
+import { DuckMovement, type GaitParams, type GaitState } from '../../game/duckMovement';
 
 export type DuckModelInfo = {
   url: string;
@@ -21,23 +24,27 @@ export type DuckModelInfo = {
 };
 
 type Props = {
+  gaitState: GaitState;
+  gaitParams: GaitParams;
   /** Called once after inspection, so React can show the report. */
   onInspected: (info: DuckModelInfo) => void;
 };
 
 /**
- * Phase 1 component: loads the real GLB, measures it, normalizes scale and
- * ground contact, and reports skeleton/animation data up to the UI.
+ * Phase 2 component: loads the real GLB, normalizes scale/ground contact,
+ * builds the named rig, then runs the layered Walk-clip + procedural waddle
+ * animation every frame.
  *
  * The scene graph is cloned through SkeletonUtils so the same parsed GLTF
  * (buffers, textures, geometries) can back many ducks later without
  * re-downloading or re-parsing the file.
  */
-export function DuckModel({ onInspected }: Props) {
+export function DuckModel({ gaitState, gaitParams, onInspected }: Props) {
   const groupRef = useRef<THREE.Group>(null);
 
   const { scene, animations } = useGLTF(RACE_CONFIG.model.url);
   const cloned = useMemo(() => skeletonClone(scene), [scene]);
+  const rig = useMemo<DuckRig>(() => buildRig(cloned), [cloned]);
 
   const prepared = useMemo(() => {
     const box = new THREE.Box3().setFromObject(cloned);
@@ -47,14 +54,12 @@ export function DuckModel({ onInspected }: Props) {
 
     let skinnedMeshes = 0;
     let meshes = 0;
-    let materials = 0;
-    const bones: THREE.Bone[] = [];
     const materialSet = new Set<THREE.Material>();
 
     cloned.traverse((obj) => {
-      if ((obj as THREE.Mesh).isMesh) {
+      const mesh = obj as THREE.Mesh;
+      if (mesh.isMesh) {
         meshes += 1;
-        const mesh = obj as THREE.Mesh;
         if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
           skinnedMeshes += 1;
           mesh.frustumCulled = false;
@@ -64,12 +69,10 @@ export function DuckModel({ onInspected }: Props) {
         mesh.castShadow = true;
         mesh.receiveShadow = false;
       }
-      if ((obj as THREE.Bone).isBone) bones.push(obj as THREE.Bone);
     });
-    materials = materialSet.size;
 
     // Feet on the ground after scaling.
-    const groundOffset = appliedScale * (-box.min.y);
+    const groundOffset = appliedScale * -box.min.y;
 
     return {
       rawSize: [rawSize.x, rawSize.y, rawSize.z] as [number, number, number],
@@ -77,11 +80,29 @@ export function DuckModel({ onInspected }: Props) {
       groundOffset,
       skinnedMeshes,
       meshes,
-      materials,
-      bones,
+      materials: materialSet.size,
       animationNames: animations.map((a) => a.name),
+      rigNodeCount: rig.animatedNodes.length,
+      boneNames: rig.animatedNodes.map((n) => n.name),
     };
-  }, [cloned, animations]);
+  }, [cloned, animations, rig]);
+
+  const mixer = useMemo(() => new THREE.AnimationMixer(cloned), [cloned]);
+  const action = useMemo(() => {
+    if (!animations.length) return null;
+    return mixer.clipAction(animations[0]);
+  }, [mixer, animations]);
+  const movement = useMemo(
+    () => new DuckMovement(mixer, action, rig),
+    [mixer, action, rig],
+  );
+
+  useEffect(() => {
+    movement.state = gaitState;
+  }, [gaitState, movement]);
+  useEffect(() => {
+    movement.params = { ...gaitParams };
+  }, [gaitParams, movement]);
 
   useEffect(() => {
     const info: DuckModelInfo = {
@@ -92,13 +113,17 @@ export function DuckModel({ onInspected }: Props) {
       skinnedMeshes: prepared.skinnedMeshes,
       meshes: prepared.meshes,
       materials: prepared.materials,
-      bones: prepared.bones.length,
+      bones: prepared.rigNodeCount,
       animations: prepared.animationNames,
-      boneNames: prepared.bones.slice(0, 40).map((b) => b.name),
+      boneNames: prepared.boneNames,
     };
     onInspected(info);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [prepared]);
+
+  useFrame((_, dt) => {
+    movement.update(dt);
+  });
 
   const yaw = THREE.MathUtils.degToRad(RACE_CONFIG.model.yawCorrectionDeg);
 

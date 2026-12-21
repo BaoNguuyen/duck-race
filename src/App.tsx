@@ -8,10 +8,20 @@ import { MissingModelNotice } from './components/Duck/MissingModelNotice';
 import { RaceTrack } from './components/RaceTrack/RaceTrack';
 import { RaceCamera } from './components/Camera/RaceCamera';
 import { ModelInspectorPanel } from './components/UI/ModelInspectorPanel';
+import { GaitControls } from './components/UI/GaitControls';
+import {
+  DEFAULT_GAIT_PARAMS,
+  type GaitParams,
+  type GaitState,
+} from './game/duckMovement';
 
 export default function App() {
   const availability = useModelAvailability();
   const [info, setInfo] = useState<DuckModelInfo | null>(null);
+  const [gaitState, setGaitState] = useState<GaitState>('walk');
+  const [gaitParams, setGaitParams] = useState<GaitParams>({
+    ...DEFAULT_GAIT_PARAMS,
+  });
 
   return (
     <div className="app">
@@ -23,7 +33,7 @@ export default function App() {
             <div className="logo-sub">Waddle. Overtake. Win.</div>
           </div>
         </div>
-        <span className="phase-tag">Phase 1 · Model Check</span>
+        <span className="phase-tag">Phase 2 · Waddle Animation</span>
       </header>
 
       <div className="scene-root">
@@ -54,13 +64,26 @@ export default function App() {
           <RaceTrack />
           <Suspense fallback={null}>
             {availability === 'available' ? (
-              <DuckModel onInspected={setInfo} />
+              <DuckModel
+                gaitState={gaitState}
+                gaitParams={gaitParams}
+                onInspected={setInfo}
+              />
             ) : availability === 'missing' ? (
               <MissingModelNotice />
             ) : null}
           </Suspense>
         </Canvas>
       </div>
+
+      {availability === 'available' && (
+        <GaitControls
+          state={gaitState}
+          onState={setGaitState}
+          params={gaitParams}
+          onParams={setGaitParams}
+        />
+      )}
 
       <ModelInspectorPanel availability={availability} info={info} />
     </div>

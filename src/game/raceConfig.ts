@@ -47,4 +47,46 @@ export const RACE_CONFIG = {
     /** Keeps skinning cost flat no matter how many ducks exist. */
     maxAnimatableDucks: 50,
   },
+  animation: {
+    /** Seconds to re-target clip rate / amplitudes between gait states. */
+    blendTau: 0.22,
+
+    // Stride engine (clip playback + procedural frequency).
+    timeScaleWalk: 1.0,
+    timeScaleRun: 1.7,
+    strideHzWalk: 2.2,
+    strideHzRun: 3.6,
+
+    // Hip / butt sway (radians at peak, multiplied by UI slider).
+    swayRad: 0.11,
+    rollRad: 0.06,
+    bobY: 0.045,
+
+    // Tail.
+    tailGain: 1.6,
+    tailJiggleRad: 0.05,
+    tailPhaseLag: 0.7,
+    tailIdleRad: 0.09,
+    tailIdleHz: 0.8,
+
+    // Head stabilization.
+    neckDamp: 0.55,
+    headDamp: 0.35,
+
+    // Wings.
+    wingRad: 0.35,
+    wingHz: 1.6,
+    wingHzFinish: 5.0,
+    wingStrideShare: 0.5,
+
+    // Idle breathing.
+    breathHz: 0.35,
+    breathY: 0.012,
+    neckSwayRad: 0.03,
+
+    // Finish celebration.
+    hopHz: 2.4,
+    hopY: 0.22,
+    hopNeckRad: 0.18,
+  },
 } as const;
