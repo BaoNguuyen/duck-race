@@ -1,44 +1,36 @@
 import { RACE_CONFIG } from './raceConfig';
 
+/** World-unit width allocated to each duck's lane. */
+export const LANE_WIDTH = 1.6;
+
 export type RacerState = {
   id: number;
-  /** Display name shown in the leaderboard. */
+  /** Display name — either the player's real name or a fallback. */
   name: string;
-  /** Color hex string for this duck's jersey / tint. */
+  /** Color hex string for this duck's jersey tint. */
   color: string;
-  /** Current X position along the track. */
+  /** Current X position along the track (0 → track.length). */
   x: number;
-  /** Lane index (0..49), determines Z coordinate. */
+  /** Lane index (0..N-1), determines Z coordinate. */
   lane: number;
   /** Meters per second, varies per duck. */
   speed: number;
   /** Acceleration variance. */
   accel: number;
-  /** Animation phase offset so ducks don't walk in lockstep. */
+  /** Per-duck animation phase offset so they don't walk in lockstep. */
   animPhase: number;
   /** Whether this duck crossed the finish line. */
   finished: boolean;
-  /** Final rank (1-based), assigned when finished. */
+  /** Final rank (1-based), 0 = not yet finished. */
   rank: number;
 };
 
 export type RaceStatus = 'ready' | 'countdown' | 'running' | 'paused' | 'finished';
 
-/** Deterministic pseudo-random float [0,1) from a seed integer. */
 function seededRandom(seed: number): number {
   const x = Math.sin(seed + 1) * 43758.5453123;
   return x - Math.floor(x);
 }
-
-const DUCK_NAMES = [
-  'Donald', 'Daffy', 'Quackers', 'Waddles', 'Splash', 'Puddles', 'Feathers', 'Honkers',
-  'Ducky', 'Webfoot', 'Quilliam', 'Mallard', 'Drake', 'Clucker', 'Ducksworth',
-  'Quackadoodle', 'Flipper', 'Bubbles', 'Squirt', 'Pepper', 'Beak', 'Goldie',
-  'Nemo', 'Ziggy', 'Ruffles', 'Patches', 'Chomps', 'Tubby', 'Speedy', 'Flash',
-  'Blaze', 'Thunder', 'Rocket', 'Turbo', 'Nitro', 'Zoom', 'Vroom', 'Dash',
-  'Bolt', 'Buzz', 'Zip', 'Skipper', 'Pebbles', 'Cobalt', 'Finley', 'Sherbet',
-  'Mango', 'Papaya', 'Coconut', 'Tangerine',
-];
 
 const DUCK_COLORS = [
   '#ff6b6b', '#ffd166', '#06d6a0', '#118ab2', '#ef476f',
@@ -53,25 +45,36 @@ const DUCK_COLORS = [
   '#0e7490', '#4d7c0f', '#7c2d12', '#1e3a5f', '#5b21b6',
 ];
 
-/**
- * Phase 4 race engine: manages up to 50 ducks, each with independent speed,
- * lane, name, color, and animation phase. Rank is determined by real position
- * when crossing the finish line, not random UI updates.
- */
 export class RaceEngine {
   status: RaceStatus = 'ready';
   racers: RacerState[] = [];
+  /** Elapsed race time in seconds (starts at 0 when GO fires). */
   time = 0;
+  /** Time budget chosen by the user (seconds). 0 = unlimited. */
+  raceDuration: number;
   countdownRemaining = 0;
+  /** Remaining race time shown in the HUD. */
+  get timeRemaining() {
+    if (this.raceDuration <= 0) return Infinity;
+    return Math.max(0, this.raceDuration - this.time);
+  }
   private nextRank = 1;
-  /** Incremented every frame so React can detect changes. */
+  /** Bumped every frame so React knows to re-render. */
   tick = 0;
 
-  constructor(public duckCount: number) {
-    this.reset();
+  /**
+   * @param names   Player names; length determines duck count.
+   * @param raceDuration  Max seconds for the race (0 = no limit).
+   */
+  constructor(
+    public names: string[],
+    raceDuration = 0,
+  ) {
+    this.raceDuration = raceDuration;
+    this._buildRacers();
   }
 
-  reset() {
+  private _buildRacers() {
     this.status = 'ready';
     this.time = 0;
     this.countdownRemaining = 0;
@@ -79,19 +82,16 @@ export class RaceEngine {
     this.tick = 0;
     this.racers = [];
 
-    for (let i = 0; i < this.duckCount; i++) {
+    for (let i = 0; i < this.names.length; i++) {
       const r = seededRandom(i * 17 + 3);
-      const baseSpeed = 8 + r * 6; // 8–14 m/s
-      const accel = 0.4 + r * 0.8;
-
       this.racers.push({
         id: i,
-        name: DUCK_NAMES[i % DUCK_NAMES.length],
+        name: this.names[i],
         color: DUCK_COLORS[i % DUCK_COLORS.length],
         x: 0,
         lane: i,
-        speed: baseSpeed,
-        accel,
+        speed: 8 + r * 6,   // 8–14 m/s
+        accel: 0.4 + r * 0.8,
         animPhase: seededRandom(i * 31 + 7) * Math.PI * 2,
         finished: false,
         rank: 0,
@@ -99,10 +99,14 @@ export class RaceEngine {
     }
   }
 
+  reset() {
+    this._buildRacers();
+  }
+
   startCountdown() {
     if (this.status !== 'ready') return;
     this.status = 'countdown';
-    this.countdownRemaining = 3.5; // extra 0.5s for "GO!" display
+    this.countdownRemaining = 3.5; // 3-2-1 + 0.5 s "GO!" display
   }
 
   togglePause() {
@@ -126,10 +130,22 @@ export class RaceEngine {
     this.time += dt;
     const { length } = RACE_CONFIG.track;
 
+    // Time limit expired — rank unfinished ducks by current position.
+    if (this.raceDuration > 0 && this.time >= this.raceDuration) {
+      const unfinished = this.racers
+        .filter((r) => !r.finished)
+        .sort((a, b) => b.x - a.x);
+      for (const r of unfinished) {
+        r.finished = true;
+        r.rank = this.nextRank++;
+      }
+      this.status = 'finished';
+      this.tick++;
+      return;
+    }
+
     for (const racer of this.racers) {
       if (racer.finished) continue;
-
-      // Gradual acceleration at start
       const speedMult = Math.min(1, this.time * racer.accel);
       racer.x += racer.speed * speedMult * dt;
       racer.animPhase += dt * 6;
@@ -148,7 +164,6 @@ export class RaceEngine {
     this.tick++;
   }
 
-  /** Sorted by current X position (leader first). */
   getLeaderboard(): RacerState[] {
     return [...this.racers].sort((a, b) => {
       if (a.finished && b.finished) return a.rank - b.rank;
@@ -163,8 +178,14 @@ export class RaceEngine {
   }
 
   getLaneZ(lane: number): number {
-    const { width, laneCount } = RACE_CONFIG.track;
-    const spacing = width / laneCount;
-    return (lane - laneCount / 2 + 0.5) * spacing;
+    const n = this.racers.length;
+    // Each duck gets LANE_WIDTH world units; pack is centered on Z=0.
+    const spacing = LANE_WIDTH;
+    return (lane - (n - 1) / 2) * spacing;
+  }
+
+  /** Total track width for the current duck count. */
+  get trackWidth(): number {
+    return Math.max(this.racers.length, 1) * LANE_WIDTH;
   }
 }

@@ -123,12 +123,12 @@ function useBannerTexture(label: string) {
 
 /* --------------------------------------------------------------- pieces */
 
-function TrackSurface() {
+function TrackSurface({ trackWidth }: { trackWidth: number }) {
   const laneTex = useTrackTexture();
-  const { length, width } = CFG.track;
+  const { length } = CFG.track;
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[length / 2, 0.02, 0]} receiveShadow>
-      <planeGeometry args={[length + 10, width]} />
+      <planeGeometry args={[length + 10, trackWidth]} />
       <meshStandardMaterial map={laneTex} roughness={0.95} />
     </mesh>
   );
@@ -143,19 +143,17 @@ function Grass() {
   );
 }
 
-function StartFinishLines() {
+function StartFinishLines({ trackWidth }: { trackWidth: number }) {
   const checker = useCheckerTexture();
   const { length } = CFG.track;
   return (
     <group>
-      {/* Start line at x=0 */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.035, 0]}>
-        <planeGeometry args={[1.6, CFG.track.width]} />
+        <planeGeometry args={[1.6, trackWidth]} />
         <meshStandardMaterial color="#ffffff" roughness={0.8} />
       </mesh>
-      {/* Finish line at x=length */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[length, 0.035, 0]}>
-        <planeGeometry args={[2.8, CFG.track.width]} />
+        <planeGeometry args={[2.8, trackWidth]} />
         <meshStandardMaterial map={checker} roughness={0.8} />
       </mesh>
     </group>
@@ -195,10 +193,10 @@ function Gate({ x, label, z }: { x: number; label: string; z: number }) {
   );
 }
 
-function Fence() {
+function Fence({ trackWidth }: { trackWidth: number }) {
   const posts = useRef<THREE.InstancedMesh>(null);
-  const { length, width } = CFG.track;
-  const z = width / 2 + 2.5;
+  const { length } = CFG.track;
+  const z = trackWidth / 2 + 2.5;
   const spacing = CFG.scenery.fencePostSpacing;
   const count = Math.floor(length / spacing);
   const transforms = useMemo(() => {
@@ -234,11 +232,11 @@ function Fence() {
   );
 }
 
-function Kerbs() {
+function Kerbs({ trackWidth }: { trackWidth: number }) {
   const reds = useRef<THREE.InstancedMesh>(null);
   const whites = useRef<THREE.InstancedMesh>(null);
-  const { length, width } = CFG.track;
-  const z = width / 2 + 0.6;
+  const { length } = CFG.track;
+  const z = trackWidth / 2 + 0.6;
   const segLen = CFG.scenery.kerbSegmentLength;
   const segCount = Math.floor(length / segLen);
   const transforms = useMemo(() => {
@@ -269,17 +267,17 @@ function Kerbs() {
   );
 }
 
-function Trees() {
+function Trees({ trackWidth }: { trackWidth: number }) {
   const trunks = useRef<THREE.InstancedMesh>(null);
   const crowns = useRef<THREE.InstancedMesh>(null);
-  const { length, width } = CFG.track;
+  const { length } = CFG.track;
   const count = CFG.scenery.treeCount;
   const placements = useMemo(() => {
     const rnd = mulberry32(1337);
     const out: Array<{ x: number; z: number; s: number; r: number }> = [];
     for (let i = 0; i < count; i++) {
       const side = rnd() > 0.5 ? 1 : -1;
-      const dist = width / 2 + 8 + rnd() * 55;
+      const dist = trackWidth / 2 + 8 + rnd() * 55;
       out.push({
         x: rnd() * (length + 30) - 15,
         z: side * dist,
@@ -288,7 +286,7 @@ function Trees() {
       });
     }
     return out;
-  }, [count, length, width]);
+  }, [count, length, trackWidth]);
 
   const trunkT = useMemo(
     () => placements.map((p) => ({ p: [p.x, 0.9 * p.s, p.z] as [number, number, number], s: [p.s, p.s, p.s] as [number, number, number], rY: p.r })),
@@ -315,16 +313,16 @@ function Trees() {
   );
 }
 
-function Bushes() {
+function Bushes({ trackWidth }: { trackWidth: number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
-  const { length, width } = CFG.track;
+  const { length } = CFG.track;
   const count = CFG.scenery.bushCount;
   const transforms = useMemo(() => {
     const rnd = mulberry32(4242);
     const t: Array<{ p: [number, number, number]; s: [number, number, number] }> = [];
     for (let i = 0; i < count; i++) {
       const side = rnd() > 0.5 ? 1 : -1;
-      const dist = width / 2 + 2.5 + rnd() * 8;
+      const dist = trackWidth / 2 + 2.5 + rnd() * 8;
       const s = 0.5 + rnd() * 0.7;
       t.push({
         p: [rnd() * (length + 20) - 10, s * 0.45, side * dist],
@@ -332,7 +330,7 @@ function Bushes() {
       });
     }
     return t;
-  }, [count, length, width]);
+  }, [count, length, trackWidth]);
   useInstances(ref, transforms);
 
   return (
@@ -396,24 +394,26 @@ function Hills() {
 /* ---------------------------------------------------------------- track */
 
 /**
- * Phase 3 environment: grass field, 50-lane racetrack surface, start/finish
- * lines and gates, fences, kerbs, and instanced cartoon scenery.
+ * Environment: grass field, racetrack surface, start/finish lines and gates,
+ * fences, kerbs, and instanced cartoon scenery.
+ * trackWidth is passed in from the engine so the track always fits the ducks.
  */
-export function RaceTrack() {
-  const { length, width } = CFG.track;
+export function RaceTrack({ trackWidth }: { trackWidth: number }) {
+  const { length } = CFG.track;
+  const w = trackWidth;
   return (
     <group>
       <Grass />
-      <TrackSurface />
-      <StartFinishLines />
-      <Kerbs />
-      <Fence />
-      <Trees />
-      <Bushes />
+      <TrackSurface trackWidth={w} />
+      <StartFinishLines trackWidth={w} />
+      <Kerbs trackWidth={w} />
+      <Fence trackWidth={w} />
+      <Trees trackWidth={w} />
+      <Bushes trackWidth={w} />
       <Clouds />
       <Hills />
-      <Gate x={-3} label="START" z={width / 2 + 1.5} />
-      <Gate x={length} label="FINISH" z={width / 2 + 1.5} />
+      <Gate x={-3} label="START" z={w / 2 + 1.5} />
+      <Gate x={length} label="FINISH" z={w / 2 + 1.5} />
     </group>
   );
 }

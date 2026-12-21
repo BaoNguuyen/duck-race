@@ -15,7 +15,8 @@ export const RACE_CONFIG = {
     /** World axis the duck runs along. Race code moves ducks along +X. */
     forwardAxis: 'x' as 'x' | 'z',
     /** Set to true once we confirm the GLB faces another direction,
-     *  so a single correction yaw fixes every duck at once. */
+     *  so a single correction yaw fixes every duck at once.
+     *  Confirmed: GLB natural forward = +X, no yaw correction needed. */
     yawCorrectionDeg: 0,
   },
   track: {

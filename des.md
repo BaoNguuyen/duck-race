@@ -114,11 +114,13 @@ Hỗ trợ tối đa 50 con vịt.
 
 Mỗi con vịt cần có:
 - ID riêng.
+- **Tên người chơi** gắn trực tiếp (nhập từ textarea setup).
 - Vị trí riêng.
-- Tốc độ riêng.
+- Tốc độ riêng (random seed theo ID).
 - Gia tốc riêng.
 - Animation phase riêng.
 - Đường chạy riêng hoặc vị trí làn đường riêng.
+- Màu jersey riêng để phân biệt nhau.
 
 Các con vịt phải có tốc độ khác nhau.
 
@@ -126,23 +128,47 @@ Có thể vượt nhau và thay đổi thứ hạng trong quá trình đua.
 
 Kết quả người thắng phải được xác định bằng vị trí thực tế khi qua vạch đích.
 
+Nếu hết thời gian đua mà chưa tất cả vịt về đích, xếp hạng theo vị trí X hiện tại.
+
 Không chỉ thay đổi thứ hạng bằng random trong giao diện.
 
 ## 8. Giao diện
 
 Tạo giao diện hiện đại, vui nhộn và dễ sử dụng.
 
-Các thành phần:
+### Màn hình Setup (trước khi đua)
 
-- Logo DUCK RACE.
-- Chọn số lượng vịt từ 2 đến 50.
+Thay vì slider chọn số lượng, người dùng **nhập tên người chơi** vào một textarea.
+- Mỗi dòng = một người chơi (tên của người đó gắn với con vịt tương ứng).
+- Số dòng có nội dung = số vịt tham gia đua (tối đa 50).
+- Tên trắng hoặc dòng trắng bị bỏ qua.
+- Ví dụ:
+  ```
+  Văn An
+  Bình Ca
+  Lưu Bị
+  ```
+  → 3 vịt, mỗi vịt mang tên người chơi đó.
+
+**Chọn thời gian đua** trước khi bắt đầu:
+- Người dùng chọn tổng thời gian tối đa của cuộc đua (ví dụ: 30s, 60s, 90s, 120s).
+- Nếu hết thời gian mà chưa có vịt về đích, xếp hạng theo vị trí X hiện tại.
+- Nếu tất cả vịt về đích trước khi hết giờ thì kết thúc bình thường.
+
+### Trong khi đua
+
 - Nút START RACE.
-- Nút PAUSE.
-- Nút RESET.
+- Nút PAUSE / RESUME.
+- Nút RESET (trở về màn hình setup).
 - Countdown 3, 2, 1, GO!
-- Bảng xếp hạng trực tiếp.
-- Hiển thị vịt chiến thắng.
-- Nút chạy lại cuộc đua.
+- Đồng hồ đếm ngược thời gian đua hiển thị rõ.
+- Bảng xếp hạng trực tiếp — hiển thị **tên người chơi** thay vì "Duck #N".
+- Chọn góc camera (Chase / Side / Top / Finish / Dramatic).
+
+### Sau khi đua
+
+- Hiển thị người chiến thắng với tên người chơi nổi bật.
+- Nút chạy lại cuộc đua (giữ nguyên danh sách tên và thời gian).
 
 Giao diện phải dễ quan sát và không che mất khu vực đường đua.
 

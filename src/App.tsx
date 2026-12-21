@@ -7,86 +7,108 @@ import { RaceScene } from './components/Race/RaceScene';
 import { RaceTrack } from './components/RaceTrack/RaceTrack';
 import { RaceCamera } from './components/Camera/RaceCamera';
 import { RaceControls } from './components/UI/RaceControls';
+import { SetupScreen } from './components/UI/SetupScreen';
 import { Leaderboard } from './components/UI/Leaderboard';
 import { WinnerOverlay } from './components/UI/WinnerOverlay';
+import { CameraSelector } from './components/UI/CameraSelector';
+import type { CameraMode } from './components/Camera/RaceCamera';
+
+type AppScreen = 'setup' | 'race';
+
+const DEFAULT_NAMES = 'Văn An\nBình Ca\nLưu Bị\nTào Tháo';
+const DEFAULT_DURATION = 60;
 
 export default function App() {
-  const [duckCount, setDuckCount] = useState<number>(RACE_CONFIG.race.duckCountDefault);
-  const [sceneKey, setSceneKey] = useState(0);
-  const engineRef = useRef<RaceEngine>(new RaceEngine(duckCount));
+  const [screen, setScreen] = useState<AppScreen>('setup');
 
-  /**
-   * We store the engine in a ref (mutable, no re-render on tick) and trigger
-   * React re-renders with a lightweight counter. This keeps React out of every
-   * single frame while still updating the UI ~10× per second.
-   */
+  // Setup state — persisted so "Reset" returns to same config
+  const [savedNames, setSavedNames] = useState(DEFAULT_NAMES);
+  const [savedDuration, setSavedDuration] = useState(DEFAULT_DURATION);
+
+  const [sceneKey, setSceneKey] = useState(0);
+  const [camMode, setCamMode] = useState<CameraMode>('chase');
+
+  const engineRef = useRef<RaceEngine | null>(null);
+
+  // Lightweight React re-render pump for the in-race UI
   const [, setUiTick] = useState(0);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const engine = engineRef.current;
 
   const startUiTimer = useCallback(() => {
     if (intervalRef.current) return;
     intervalRef.current = setInterval(() => {
       setUiTick((t) => t + 1);
-      // Stop polling once the race is finished.
-      if (engineRef.current.status === 'finished') {
+      if (engineRef.current?.status === 'finished') {
         clearInterval(intervalRef.current!);
         intervalRef.current = null;
-        // Final re-render to show the winner overlay.
         setUiTick((t) => t + 1);
       }
-    }, 120); // ~8 fps for the UI panels
+    }, 120);
   }, []);
 
-  const handleDuckCountChange = (n: number) => {
-    setDuckCount(n);
-    engineRef.current = new RaceEngine(n);
+  // ── Setup → Race ─────────────────────────────────────────────
+  const handleSetupStart = (names: string[], duration: number) => {
+    setSavedNames(names.join('\n'));
+    setSavedDuration(duration);
+    engineRef.current = new RaceEngine(names, duration);
     setSceneKey((k) => k + 1);
-    setUiTick((t) => t + 1);
-  };
-
-  const handleStart = () => {
-    engine.startCountdown();
+    setScreen('race');
+    // Auto-start countdown immediately
+    engineRef.current.startCountdown();
     startUiTimer();
     setUiTick((t) => t + 1);
   };
 
+  // ── In-race actions ───────────────────────────────────────────
   const handlePause = () => {
-    engine.togglePause();
+    engineRef.current?.togglePause();
     setUiTick((t) => t + 1);
   };
 
+  // Returns to setup screen (preserving last names + duration)
   const handleReset = () => {
     if (intervalRef.current) {
       clearInterval(intervalRef.current);
       intervalRef.current = null;
     }
-    engineRef.current = new RaceEngine(duckCount);
-    setSceneKey((k) => k + 1);
+    engineRef.current = null;
+    setScreen('setup');
     setUiTick((t) => t + 1);
   };
 
-  // Camera tracks the current leader.
-  const leader = engine.getLeaderboard()[0] ?? null;
-  const targetX = leader ? Math.min(leader.x + 12, RACE_CONFIG.track.length + 15) : 15;
-  const targetZ = leader ? engine.getLaneZ(leader.lane) : 0;
+  // Race-again: same names + duration, skip setup
+  const handleRaceAgain = () => {
+    if (intervalRef.current) {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    }
+    const names = savedNames.split('\n').map((s) => s.trim()).filter(Boolean);
+    engineRef.current = new RaceEngine(names, savedDuration);
+    setSceneKey((k) => k + 1);
+    engineRef.current.startCountdown();
+    startUiTimer();
+    setUiTick((t) => t + 1);
+  };
 
-  const winner = engine.status === 'finished' ? engine.getWinner() : null;
+  const engine = engineRef.current;
+  const leader = engine?.getLeaderboard()[0] ?? null;
+  const leaderX = leader?.x ?? 0;
+  const leaderZ = leader && engine ? engine.getLaneZ(leader.lane) : 0;
+  const trackWidth = engine?.trackWidth ?? 8;
+  const winner = engine?.status === 'finished' ? engine.getWinner() : null;
 
   return (
     <div className="app">
-      <header className="topbar">
-        <div className="logo">
-          <span className="logo-duck">🦆</span>
-          <div>
-            <div className="logo-text">DUCK RACE 3D</div>
-            <div className="logo-sub">Waddle. Overtake. Win.</div>
-          </div>
-        </div>
-        <span className="phase-tag">Phase 4 · Race Engine</span>
-      </header>
+      {/* ── Setup screen (full-page overlay) ── */}
+      {screen === 'setup' && (
+        <SetupScreen
+          initialNames={savedNames}
+          initialDuration={savedDuration}
+          onStart={handleSetupStart}
+        />
+      )}
 
+      {/* ── 3-D canvas always mounted so GLB is preloaded ── */}
       <div className="scene-root">
         <Canvas
           shadows={RACE_CONFIG.render.shadows}
@@ -117,28 +139,49 @@ export default function App() {
           />
           <directionalLight position={[-20, 30, -15]} intensity={0.4} />
 
-          <RaceCamera targetX={targetX} targetZ={targetZ} />
-          <RaceTrack />
+          <RaceCamera mode={camMode} leaderX={leaderX} leaderZ={leaderZ} trackWidth={trackWidth} />
+          <RaceTrack trackWidth={trackWidth} />
 
-          <Suspense fallback={null}>
-            {/* Key on sceneKey so a new RaceScene mounts on every reset/count change. */}
-            <RaceScene key={sceneKey} engine={engineRef.current} />
-          </Suspense>
+          {engine && (
+            <Suspense fallback={null}>
+              <RaceScene key={sceneKey} engine={engine} />
+            </Suspense>
+          )}
         </Canvas>
       </div>
 
-      <RaceControls
-        engine={engine}
-        duckCount={duckCount}
-        onDuckCountChange={handleDuckCountChange}
-        onStart={handleStart}
-        onPause={handlePause}
-        onReset={handleReset}
-      />
+      {/* ── In-race HUD (only during race) ── */}
+      {screen === 'race' && engine && (
+        <>
+          <header className="topbar">
+            <div className="logo">
+              <span className="logo-duck">🦆</span>
+              <div>
+                <div className="logo-text">DUCK RACE 3D</div>
+                <div className="logo-sub">Waddle. Overtake. Win.</div>
+              </div>
+            </div>
+          </header>
 
-      <Leaderboard engine={engine} />
+          <RaceControls
+            engine={engine}
+            onPause={handlePause}
+            onReset={handleReset}
+          />
 
-      {winner && <WinnerOverlay winner={winner} onReset={handleReset} />}
+          <Leaderboard engine={engine} />
+
+          <CameraSelector mode={camMode} onChange={setCamMode} />
+
+          {winner && (
+            <WinnerOverlay
+              winner={winner}
+              onReset={handleReset}
+              onRaceAgain={handleRaceAgain}
+            />
+          )}
+        </>
+      )}
     </div>
   );
 }

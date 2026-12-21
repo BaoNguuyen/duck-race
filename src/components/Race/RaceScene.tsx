@@ -70,6 +70,8 @@ export function RaceScene({ engine }: Props) {
       inner.add(cloned);
       inner.scale.setScalar(template.scale);
       inner.position.y = template.groundOffset;
+      // Model's natural forward is +Z; rotate -90° around Y to face +X (direction of travel).
+      inner.rotation.y = Math.PI / 2;
       outer.add(inner);
 
       return { racer, outer, movement };
