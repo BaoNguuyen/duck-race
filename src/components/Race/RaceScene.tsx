@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { useGLTF } from '@react-three/drei';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { RACE_CONFIG } from '../../game/raceConfig';
 import { buildRig } from '../../game/duckRig';
-import { DuckMovement } from '../../game/duckMovement';
+import { DuckMovement, type GaitParams } from '../../game/duckMovement';
 import { RaceEngine } from '../../game/raceEngine';
 
 type Props = {
   engine: RaceEngine;
+  gaitParams: GaitParams;
 };
 
 /**
@@ -18,26 +20,59 @@ type Props = {
  * DuckMovement driver. The engine.update() call lives here so it runs
  * in the R3F frame loop at the correct deltaTime.
  */
-export function RaceScene({ engine }: Props) {
+/** Tên nổi trên đầu vịt */
+function DuckLabel({ name, color }: { name: string; color: string }) {
+  return (
+    <Html
+      position={[0, 1.6, 0]}
+      center
+      distanceFactor={8}
+      style={{ pointerEvents: 'none' }}
+      zIndexRange={[0, 10]}
+    >
+      <div style={{
+        background: 'rgba(0,0,0,0.65)',
+        color: color,
+        padding: '2px 7px',
+        borderRadius: '8px',
+        fontSize: '70px',
+        fontWeight: 800,
+        fontFamily: 'Baloo 2, Nunito, sans-serif',
+        whiteSpace: 'nowrap',
+        border: `1px solid ${color}`,
+        textShadow: '0 1px 3px rgba(0,0,0,0.8)',
+        letterSpacing: '0.5px',
+      }}>
+        {name}
+      </div>
+    </Html>
+  );
+}
+
+export function RaceScene({ engine, gaitParams }: Props) {
   const { scene, animations } = useGLTF(RACE_CONFIG.model.url);
   const groupRef = useRef<THREE.Group>(null);
 
   // Build one normalized template once; clones are made from it.
   const template = useMemo(() => {
     const cloned = skeletonClone(scene);
+
+    // Force skeleton to bind pose before measuring bounding box
+    cloned.traverse((obj) => {
+      const mesh = obj as THREE.SkinnedMesh;
+      if (mesh.isSkinnedMesh) {
+        mesh.pose();
+        mesh.castShadow = true;
+        mesh.receiveShadow = false;
+      } else if ((obj as THREE.Mesh).isMesh) {
+        (obj as THREE.Mesh).castShadow = true;
+      }
+    });
+
     const box = new THREE.Box3().setFromObject(cloned);
     const rawSize = box.getSize(new THREE.Vector3());
     const scale = rawSize.y > 1e-6 ? RACE_CONFIG.model.targetHeight / rawSize.y : 1;
-    // Lift duck so its feet sit on y=0.
     const groundOffset = scale * -box.min.y;
-
-    cloned.traverse((obj) => {
-      const mesh = obj as THREE.Mesh;
-      if (mesh.isMesh) {
-        mesh.castShadow = true;
-        mesh.receiveShadow = false;
-      }
-    });
 
     return { cloned, scale, groundOffset };
   }, [scene]);
@@ -52,17 +87,17 @@ export function RaceScene({ engine }: Props) {
       const movement = new DuckMovement(mixer, action, rig);
       movement.state = 'idle';
 
-      // Tint every mesh on this duck with the racer's jersey color.
-      const tintColor = new THREE.Color(racer.color);
+      // Toàn thân trắng sáng — model chỉ có 1 mesh, không tách được đuôi riêng
       cloned.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
-        if (mesh.isMesh && mesh.material) {
-          // Clone material so tinting one duck doesn't affect others.
-          const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
-          // Blend the duck's natural color with the jersey tint (subtle overlay).
-          mat.color.lerp(tintColor, 0.25);
-          mesh.material = mat;
-        }
+        if (!mesh.isMesh || !mesh.material) return;
+        const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
+        mat.color.set('#e8e8e8');
+        mat.emissive.set('#000000');
+        mat.emissiveIntensity = 0;
+        mat.roughness = 0.6;
+        mat.metalness = 0.0;
+        mesh.material = mat;
       });
 
       const outer = new THREE.Group();
@@ -87,19 +122,23 @@ export function RaceScene({ engine }: Props) {
     };
   }, [ducks]);
 
-  useFrame((_, dt) => {
-    // Advance the race engine (positions, ranks, countdown).
-    engine.update(dt);
+  // Separate refs for label groups so we can update position each frame
+  const labelRefs = useRef<(THREE.Group | null)[]>([]);
 
-    // Don't animate when paused (keep ducks frozen in place).
+  useFrame((_, dt) => {
+    engine.update(dt);
     const frozen = engine.status === 'paused';
 
-    ducks.forEach(({ racer, outer, movement }) => {
-      // World position: X = along track, Z = lane offset.
-      outer.position.x = racer.x;
-      outer.position.z = engine.getLaneZ(racer.lane);
+    ducks.forEach(({ racer, outer, movement }, i) => {
+      const x = racer.x;
+      const z = engine.getLaneZ(racer.lane);
+      outer.position.x = x;
+      outer.position.z = z;
 
-      // Choose gait state.
+      // Update label position
+      const lbl = labelRefs.current[i];
+      if (lbl) { lbl.position.x = x; lbl.position.z = z; }
+
       if (engine.status === 'running' && !racer.finished) {
         movement.state = 'run';
       } else if (racer.finished) {
@@ -108,11 +147,25 @@ export function RaceScene({ engine }: Props) {
         movement.state = 'idle';
       }
 
+      movement.params = gaitParams;
       if (!frozen) movement.update(dt);
     });
   });
 
-  return <group ref={groupRef} />;
+  return (
+    <>
+      <group ref={groupRef} />
+      {ducks.map(({ racer }, i) => (
+        <group
+          key={racer.id}
+          ref={(el) => { labelRefs.current[i] = el; }}
+          position={[0, 0, 0]}
+        >
+          <DuckLabel name={racer.name} color={racer.color} />
+        </group>
+      ))}
+    </>
+  );
 }
 
 useGLTF.preload(RACE_CONFIG.model.url);

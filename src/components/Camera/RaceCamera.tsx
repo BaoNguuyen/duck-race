@@ -37,8 +37,8 @@ export function RaceCamera({ mode, leaderX, leaderZ, trackWidth }: Props) {
     switch (mode) {
       /* ---- 1. Chase: tight 3rd-person behind the leader ---- */
       case 'chase':
-        tmpPos.set(lx - 10, 4.5, leaderZ);
-        tmpLook.set(lx + 6,  0.8, leaderZ);
+        tmpPos.set(lx - 6, 3.0, leaderZ);
+        tmpLook.set(lx + 4, 0.6, leaderZ);
         break;
 
       /* ---- 2. Iso: diagonal from right-above, between Chase and Side ---- */

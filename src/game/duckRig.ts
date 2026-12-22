@@ -1,73 +1,53 @@
 import * as THREE from 'three';
 
 /**
- * Named anchors of the duck GLB's node hierarchy. The GLB has no skin, so the
- * rig is just animated Object3D nodes; we address them by name once and cache
- * the references for every frame of animation.
+ * Node map for vit_chuyen_dong.glb
  *
- * Node names present in the file:
- *   duck > body > { skin, wing, wing, tail, neck > head, leg_0 > hip_0 > knee_0 > foot_0, leg_1 > ... }
+ * Hierarchy (from GLB):
+ *   con_vit
+ *     goc
+ *       than      ← body (rotation + translation animated)
+ *         co      ← neck
+ *           dau   ← head
+ *         duoi    ← tail
+ *         chan_trai ← left leg
+ *         chan_phai ← right leg
+ *
+ * Animation clip "di_bo" drives: than, co, dau, duoi, chan_trai, chan_phai
  */
 export type DuckRig = {
-  root: THREE.Object3D;
-  body: THREE.Object3D | null;
-  neck: THREE.Object3D | null;
-  head: THREE.Object3D | null;
-  tail: THREE.Object3D | null;
-  /** Two sibling nodes both named "wing". */
-  wings: THREE.Object3D[];
-  /** Index 0 = leg_0 chain, index 1 = leg_1 chain. */
-  hips: Array<THREE.Object3D | null>;
-  knees: Array<THREE.Object3D | null>;
-  feet: Array<THREE.Object3D | null>;
-  /** Nodes the GLB "Walk" clip animates (rotation/translation channels). */
+  root:      THREE.Object3D;
+  body:      THREE.Object3D | null; // than
+  neck:      THREE.Object3D | null; // co
+  head:      THREE.Object3D | null; // dau
+  tail:      THREE.Object3D | null; // duoi
+  legL:      THREE.Object3D | null; // chan_trai
+  legR:      THREE.Object3D | null; // chan_phai
+  /** All nodes that the clip targets — used to verify the rig loaded OK. */
   animatedNodes: THREE.Object3D[];
 };
 
-function findFirst(root: THREE.Object3D, name: string): THREE.Object3D | null {
+function find(root: THREE.Object3D, name: string): THREE.Object3D | null {
   return root.getObjectByName(name) ?? null;
 }
 
-function findAllNamed(root: THREE.Object3D, name: string): THREE.Object3D[] {
-  const out: THREE.Object3D[] = [];
-  root.traverse((o) => {
-    if (o.name === name) out.push(o);
-  });
-  return out;
-}
-
-const CLIP_TARGETS = [
-  'body',
-  'neck',
-  'head',
-  'tail',
-  'leg_0',
-  'hip_0',
-  'knee_0',
-  'foot_0',
-  'leg_1',
-  'hip_1',
-  'knee_1',
-  'foot_1',
-];
+const CLIP_TARGETS = ['than', 'co', 'dau', 'duoi', 'chan_trai', 'chan_phai'];
 
 export function buildRig(root: THREE.Object3D): DuckRig {
   const animatedNodes: THREE.Object3D[] = [];
   for (const name of CLIP_TARGETS) {
-    const node = findFirst(root, name);
-    if (node) animatedNodes.push(node);
+    const n = find(root, name);
+    if (n) animatedNodes.push(n);
   }
 
   return {
     root,
-    body: findFirst(root, 'body'),
-    neck: findFirst(root, 'neck'),
-    head: findFirst(root, 'head'),
-    tail: findFirst(root, 'tail'),
-    wings: findAllNamed(root, 'wing'),
-    hips: [findFirst(root, 'hip_0'), findFirst(root, 'hip_1')],
-    knees: [findFirst(root, 'knee_0'), findFirst(root, 'knee_1')],
-    feet: [findFirst(root, 'foot_0'), findFirst(root, 'foot_1')],
+    body:  find(root, 'than'),
+    neck:  find(root, 'co'),
+    head:  find(root, 'dau'),
+    tail:  find(root, 'duoi'),
+    legL:  find(root, 'chan_trai'),
+    legR:  find(root, 'chan_phai'),
     animatedNodes,
   };
 }

@@ -3,7 +3,7 @@
  * Every magic number that designers may want to tweak lives here.
  */
 
-export const MODEL_URL = '/models/ducks/duck.glb';
+export const MODEL_URL = '/models/ducks/vit_chuyen_dong.glb';
 
 export const RACE_CONFIG = {
   model: {
@@ -11,7 +11,7 @@ export const RACE_CONFIG = {
     url: MODEL_URL,
     /** Normalized standing height of one duck in world units, so the
      *  track/camera math never depends on the source model scale. */
-    targetHeight: 1.0,
+    targetHeight: 3.0,
     /** World axis the duck runs along. Race code moves ducks along +X. */
     forwardAxis: 'x' as 'x' | 'z',
     /** Set to true once we confirm the GLB faces another direction,
@@ -43,7 +43,7 @@ export const RACE_CONFIG = {
     distance: 7,
     height: 3.8,
     pitchDeg: -16,
-    smoothing: 0.08,
+    smoothing: 0.12,
   },
   render: {
     shadows: true,
@@ -66,7 +66,7 @@ export const RACE_CONFIG = {
     // Hip / butt sway (radians at peak, multiplied by UI slider).
     swayRad: 0.11,
     rollRad: 0.06,
-    bobY: 0.045,
+    bobY: 0.02,
 
     // Tail.
     tailGain: 1.6,
@@ -92,7 +92,7 @@ export const RACE_CONFIG = {
 
     // Finish celebration.
     hopHz: 2.4,
-    hopY: 0.22,
+    hopY: 0.0,
     hopNeckRad: 0.18,
   },
 } as const;
