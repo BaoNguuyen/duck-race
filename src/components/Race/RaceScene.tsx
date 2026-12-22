@@ -8,6 +8,7 @@ import { RACE_CONFIG } from '../../game/raceConfig';
 import { buildRig } from '../../game/duckRig';
 import { DuckMovement, type GaitParams } from '../../game/duckMovement';
 import { RaceEngine } from '../../game/raceEngine';
+import { effects } from '../../game/effectsBus';
 
 type Props = {
   engine: RaceEngine;
@@ -88,14 +89,17 @@ export function RaceScene({ engine, gaitParams, onDuckFinish }: Props) {
       const movement = new DuckMovement(mixer, action, rig);
       movement.state = 'idle';
 
-      // Toàn thân trắng sáng — model chỉ có 1 mesh, không tách được đuôi riêng
+      // Tint the whole duck with its jersey colour (lightened so the
+      // light-grey base model still reads well), plus a soft emissive glow.
+      const jersey = new THREE.Color(racer.color);
+      const bodyTint = jersey.clone().lerp(new THREE.Color('#ffffff'), 0.45);
       cloned.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (!mesh.isMesh || !mesh.material) return;
         const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
-        mat.color.set('#e8e8e8');
-        mat.emissive.set('#000000');
-        mat.emissiveIntensity = 0;
+        mat.color.copy(bodyTint);
+        mat.emissive.copy(jersey);
+        mat.emissiveIntensity = 0.18;
         mat.roughness = 0.6;
         mat.metalness = 0.0;
         mesh.material = mat;
@@ -106,8 +110,8 @@ export function RaceScene({ engine, gaitParams, onDuckFinish }: Props) {
       inner.add(cloned);
       inner.scale.setScalar(template.scale);
       inner.position.y = template.groundOffset;
-      // Model's natural forward is +Z; rotate -90° around Y to face +X (direction of travel).
-      inner.rotation.y = Math.PI / 2;
+      // GLB faces +Z; yawCorrectionDeg (+90°) maps it onto +X, the race direction.
+      inner.rotation.y = THREE.MathUtils.degToRad(RACE_CONFIG.model.yawCorrectionDeg);
       outer.add(inner);
 
       return { racer, outer, movement };
@@ -124,16 +128,15 @@ export function RaceScene({ engine, gaitParams, onDuckFinish }: Props) {
   }, [ducks]);
 
   const finishedRef = useRef<Set<number>>(new Set());
-  const quackTimerRef = useRef<number>(0);
-  // Separate refs for label groups so we can update position each frame
+  const finishTimes = useRef<Map<number, number>>(new Map());
+  const lastStep = useRef<number[]>([]);
+  const sceneTime = useRef(0);
   const labelRefs = useRef<(THREE.Group | null)[]>([]);
 
   useFrame((_, dt) => {
     engine.update(dt);
     const frozen = engine.status === 'paused';
-
-    // Track duck finish events for quack sound
-    quackTimerRef.current -= dt;
+    if (!frozen) sceneTime.current += dt;
 
     ducks.forEach(({ racer, outer, movement }, i) => {
       const x = racer.x;
@@ -141,9 +144,31 @@ export function RaceScene({ engine, gaitParams, onDuckFinish }: Props) {
       outer.position.x = x;
       outer.position.z = z;
 
+      // Finish celebration: whole-duck hop (legs included, so it reads as a jump)
+      if (racer.finished) {
+        if (!finishTimes.current.has(racer.id)) finishTimes.current.set(racer.id, sceneTime.current);
+        const t = sceneTime.current - finishTimes.current.get(racer.id)!;
+        const hopHz = RACE_CONFIG.animation.hopHz;
+        const amp = Math.min(1, t / 0.25); // ease-in
+        outer.position.y = Math.abs(Math.sin(t * hopHz * Math.PI * 2)) * 0.45 * amp;
+      } else {
+        outer.position.y = 0;
+      }
+
+      // Footprints + straw dust on each step
+      if (engine.status === 'running' && !racer.finished) {
+        const step = Math.floor(racer.animPhase / Math.PI);
+        if (lastStep.current[i] !== step) {
+          lastStep.current[i] = step;
+          const footZ = z + (step % 2 === 0 ? 0.3 : -0.3);
+          effects.addFootprint(x - 0.4, footZ);
+          effects.addDust(x, z, racer.speed);
+        }
+      }
+
       // Update label position
       const lbl = labelRefs.current[i];
-      if (lbl) { lbl.position.x = x; lbl.position.z = z; }
+      if (lbl) { lbl.position.x = x; lbl.position.z = z; lbl.position.y = outer.position.y; }
 
       // Fire quack when duck just finished
       if (racer.finished && !finishedRef.current.has(racer.id)) {

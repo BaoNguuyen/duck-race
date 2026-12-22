@@ -176,7 +176,6 @@ export function RacePanel({ engine, winnerCount, eliminate, gaitParams, onGaitCh
   const { status } = engine;
   const canPause = status === 'running' || status === 'paused';
   const isActive = status === 'running' || status === 'paused' || status === 'countdown';
-  const n = engine.racers.length;
 
   return (
     <div className="left-panel">

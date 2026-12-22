@@ -1,4 +1,5 @@
 import { RaceEngine } from '../../game/raceEngine';
+import { RACE_CONFIG } from '../../game/raceConfig';
 
 type Props = {
   engine: RaceEngine;
@@ -18,7 +19,7 @@ export function Leaderboard({ engine, winnerCount }: Props) {
         {board.map((racer, idx) => {
           const pos = idx + 1;
           const isWinner = pos <= winnerCount;
-          const pct = Math.round((racer.x / RACE_CONFIG_LENGTH) * 100);
+          const pct = Math.round((racer.x / RACE_CONFIG.track.length) * 100);
           return (
             <div key={racer.id}
               className={`leaderboard-item${isWinner ? ' lb-winner' : ''}`}>
@@ -37,5 +38,4 @@ export function Leaderboard({ engine, winnerCount }: Props) {
   );
 }
 
-// avoid importing raceConfig just for this
-const RACE_CONFIG_LENGTH = 220;
+

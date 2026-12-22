@@ -14,10 +14,9 @@ export const RACE_CONFIG = {
     targetHeight: 3.0,
     /** World axis the duck runs along. Race code moves ducks along +X. */
     forwardAxis: 'x' as 'x' | 'z',
-    /** Set to true once we confirm the GLB faces another direction,
-     *  so a single correction yaw fixes every duck at once.
-     *  Confirmed: GLB natural forward = +X, no yaw correction needed. */
-    yawCorrectionDeg: 0,
+    /** GLB natural forward is +Z (head/neck chain at +Z, tail at -Z).
+     *  +90° about Y maps +Z -> +X so the duck faces the direction of travel. */
+    yawCorrectionDeg: 90,
   },
   track: {
     length: 220,

@@ -2,6 +2,8 @@ import { useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RACE_CONFIG as CFG } from '../../game/raceConfig';
+import { LANE_WIDTH } from '../../game/raceEngine';
+import { RaceEffects } from './RaceEffects';
 
 /* ═══════════════════════════════════════════════════════════════
    HELPERS
@@ -479,28 +481,40 @@ function Canal({ len, w }: { len:number; w:number }) {
     opacity: 0.88,
   }), []);
 
-  // Lục bình nổi
+  // Lục bình nổi — cả hai bên mương trong một InstancedMesh
   const lilyRef = useRef<THREE.InstancedMesh>(null);
   const lilies = useMemo(() => {
     const rnd = mulberry32(555);
-    return Array.from({length: 12}, () => ({
-      p: [rnd()*(len+10)-5, 0.05, 0] as [number,number,number],
-      s: [0.4+rnd()*0.5, 0.05, 0.4+rnd()*0.5] as [number,number,number],
-      rY: rnd()*Math.PI*2,
-    }));
-  }, [len]);
+    const out: Array<{p:[number,number,number];s:[number,number,number];rY:number}> = [];
+    for (const side of [1, -1]) {
+      for (let i = 0; i < 12; i++) {
+        out.push({
+          p: [rnd()*(len+10)-5, 0.05, side*canalZ + (rnd()-0.5)*canalW*0.8] as [number,number,number],
+          s: [0.4+rnd()*0.5, 0.05, 0.4+rnd()*0.5] as [number,number,number],
+          rY: rnd()*Math.PI*2,
+        });
+      }
+    }
+    return out;
+  }, [len, canalZ, canalW]);
   useSetInstances(lilyRef, lilies);
 
-  // Cây sậy ở mép
+  // Cây sậy ở mép — cả hai bên mương trong một InstancedMesh
   const reedRef = useRef<THREE.InstancedMesh>(null);
   const reeds = useMemo(() => {
     const rnd = mulberry32(777);
-    return Array.from({length: 24}, () => ({
-      p: [(rnd()*(len+10))-5, 0.6, (rnd()-0.5)*canalW*0.8] as [number,number,number],
-      s: [0.08, 0.8+rnd()*0.8, 0.08] as [number,number,number],
-      rY: rnd()*Math.PI*2,
-    }));
-  }, [len, canalW]);
+    const out: Array<{p:[number,number,number];s:[number,number,number];rY:number}> = [];
+    for (const side of [1, -1]) {
+      for (let i = 0; i < 24; i++) {
+        out.push({
+          p: [(rnd()*(len+10))-5, 0.6, side*canalZ + (rnd()-0.5)*canalW*0.8] as [number,number,number],
+          s: [0.08, 0.8+rnd()*0.8, 0.08] as [number,number,number],
+          rY: rnd()*Math.PI*2,
+        });
+      }
+    }
+    return out;
+  }, [len, canalZ, canalW]);
   useSetInstances(reedRef, reeds);
 
   const tWave = useRef(0);
@@ -522,18 +536,17 @@ function Canal({ len, w }: { len:number; w:number }) {
         <group key={side} position={[len/2, 0, side*canalZ]}>
           {/* Mặt nước */}
           <mesh rotation={[-Math.PI/2,0,0]} geometry={waterGeo} material={waterMat} />
-          {/* Lục bình */}
-          <instancedMesh ref={side===1?lilyRef:undefined} args={[undefined,undefined,lilies.length]}>
-            <cylinderGeometry args={[1,1,0.05,8]} />
-            <meshStandardMaterial color="#3a7a30" roughness={1} />
-          </instancedMesh>
-          {/* Sậy */}
-          <instancedMesh ref={side===1?reedRef:undefined} args={[undefined,undefined,reeds.length]} castShadow>
-            <cylinderGeometry args={[0.04,0.06,1,5]} />
-            <meshStandardMaterial color="#8b6914" roughness={0.9} />
-          </instancedMesh>
         </group>
       ))}
+      {/* Lục bình + sậy: một InstancedMesh cho cả hai bên mương */}
+      <instancedMesh ref={lilyRef} args={[undefined,undefined,lilies.length]} frustumCulled={false}>
+        <cylinderGeometry args={[1,1,0.05,8]} />
+        <meshStandardMaterial color="#3a7a30" roughness={1} />
+      </instancedMesh>
+      <instancedMesh ref={reedRef} args={[undefined,undefined,reeds.length]} castShadow frustumCulled={false}>
+        <cylinderGeometry args={[0.04,0.06,1,5]} />
+        <meshStandardMaterial color="#8b6914" roughness={0.9} />
+      </instancedMesh>
     </>
   );
 }
@@ -675,7 +688,7 @@ function Hills({ len }: { len:number }) {
 export function RaceTrack({ trackWidth }: { trackWidth: number }) {
   const len = CFG.track.length;
   const w = trackWidth;
-  const duckCount = Math.max(2, Math.round(w / 1.6));
+  const duckCount = Math.max(2, Math.round(w / LANE_WIDTH));
 
   const dirtTex    = useDirtTexture();
   const grassTex   = useGrassTexture();
@@ -724,6 +737,9 @@ export function RaceTrack({ trackWidth }: { trackWidth: number }) {
       <Bushes len={len} w={w} />
       <Clouds len={len} />
       <Hills  len={len} />
+
+      {/* Dấu chân + bụi rơm */}
+      <RaceEffects len={len} w={w} />
     </group>
   );
 }

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "inspect:glb": "node scripts/inspect-glb.mjs public/models/ducks/duck.glb"
+    "inspect:glb": "node scripts/inspect-glb.mjs public/models/ducks/vit_chuyen_dong.glb"
   },
   "dependencies": {
     "@react-three/drei": "^9.114.0",

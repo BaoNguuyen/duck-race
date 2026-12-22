@@ -1,6 +1,6 @@
 import { RACE_CONFIG } from './raceConfig';
 
-export const LANE_WIDTH = 1.2;
+export const LANE_WIDTH = 1.6;
 
 export type RacerState = {
   id: number;
@@ -30,114 +30,73 @@ const DUCK_COLORS = [
 ];
 
 /* ─────────────────────────────────────────────────────────────
-   NARRATIVE SCRIPTING
-   
-   Trước khi đua, hệ thống viết "kịch bản" cho mỗi con vịt:
-   - Track chia thành N checkpoint (mỗi 10% một checkpoint)
-   - Mỗi checkpoint assign một target rank cho mỗi vịt
-   - Rank thay đổi nhiều ở giữa, lock về final order ở 85%+
-   - Đảm bảo: luôn có con leo từ cuối lên top, luôn có con
-     dẫn đầu bị vượt ít nhất 1 lần
+   RANDOM PACE PLANNING
+
+   Ngay khi bắt đầu, mỗi vịt được "vạch lộ trình" riêng:
+   - Track chia thành SEGMENTS đoạn bằng nhau (mặc định 5 đoạn = 20%).
+   - Mỗi vịt có 1 tốc độ cơ bản (base) + hệ số ngẫu nhiên cho TỪNG đoạn.
+   - Vịt tăng/giảm tốc êm theo gia tốc (ACCEL), không bao giờ phanh gấp
+     hay chạy lùi → vượt mặt nhau tự nhiên, thứ hạng nổi lên thật.
 ───────────────────────────────────────────────────────────── */
 
-function shuffle<T>(arr: T[], rand: () => number): T[] {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
+const SEGMENTS = 5;                 // 5 đoạn × 20% track
+const BASE_MIN = 9.5, BASE_SPREAD = 3.0;  // base speed 9.5–12.5 m/s (ít quan trọng)
+const SEG_MIN = 0.65, SEG_SPREAD = 0.9;   // hệ số đoạn 0.65–1.55
+const SPEED_MIN = 5.5, SPEED_MAX = 22.0;  // clamp: "nhào" 5.5, "bùng" 22
+const ACCEL = 7.0;                  // m/s² — tăng/giảm tốc êm
+const WOBBLE = 0.04;                // dao động tốc độ nhỏ quanh target
+
+type DuckInternal = {
+  /** Tốc số mục tiêu của từng đoạn (đã gồm base × hệ số đoạn × archetype) */
+  segmentSpeeds: number[];
+  /** Pha nhiễu nhỏ để chuyển động tự nhiên hơn */
+  noisePhase: number;
+};
+
+/* "Tính cách đua" — áp lên hệ số đoạn để tạo kịch tính có chủ đích:
+   - sprinter: nhanh đầu, tắt ga cuối  → dẫn giữa chừng rồi tụt
+   - stalker:  chậm đầu, bùng 40% cuối → từ giữa đàn bứt lên
+   - closer:   chỉ đoạn cuối bùng mạnh → cú nước rút
+   - random:   không archetype, thuần ngẫu nhiên */
+type Archetype = 'sprinter' | 'stalker' | 'closer' | 'random';
+
+const ARCH_SPRINT = 0.22, ARCH_STALK = 0.22, ARCH_CLOSE = 0.14; // còn lại 'random'
+
+function rollArchetype(): Archetype {
+  const r = Math.random();
+  if (r < ARCH_SPRINT) return 'sprinter';
+  if (r < ARCH_SPRINT + ARCH_STALK) return 'stalker';
+  if (r < ARCH_SPRINT + ARCH_STALK + ARCH_CLOSE) return 'closer';
+  return 'random';
 }
 
-function seededRng(seed: number) {
-  let s = seed;
-  return () => {
-    s = (s * 1664525 + 1013904223) & 0xffffffff;
-    return (s >>> 0) / 0xffffffff;
-  };
+function archetypeFactors(kind: Archetype): number[] {
+  switch (kind) {
+    case 'sprinter': return [1.28, 1.22, 1.05, 0.55, 0.5];
+    case 'stalker':  return [0.9, 0.9, 0.95, 1.45, 1.55];
+    case 'closer':   return [0.95, 0.95, 1.0, 1.1, 1.7];
+    default:         return [1, 1, 1, 1, 1];
+  }
 }
 
-/** Build a list of rank-orders at each 10% checkpoint (11 total: 0%…100%) */
-function buildScript(n: number, winnerCount: number): number[][] {
-  const rand = seededRng(Math.floor(Math.random() * 2 ** 30));
-  const CHECKPOINTS = 11; // 0%, 10%, 20%, ..., 100%
-
-  // Final order (checkpoint 10 = 100%)
-  const finalOrder = shuffle(Array.from({ length: n }, (_, i) => i), rand);
-
-  // script[cp][i] = duck index at rank i at checkpoint cp
-  const script: number[][] = Array.from({ length: CHECKPOINTS }, () => []);
-
-  // Start: random scramble
-  script[0] = shuffle(Array.from({ length: n }, (_, i) => i), rand);
-
-  // Mid checkpoints: interpolate with heavy shuffling
-  for (let cp = 1; cp < CHECKPOINTS - 1; cp++) {
-    const progress = cp / (CHECKPOINTS - 1); // 0→1
-
-    if (progress < 0.5) {
-      // First half: very chaotic, ignore final order
-      script[cp] = shuffle([...script[cp - 1]], rand);
-    } else if (progress < 0.85) {
-      // Second half: start nudging toward final order
-      const prev = script[cp - 1];
-      const mixed: number[] = [];
-      for (let rank = 0; rank < n; rank++) {
-        const finalRank = finalOrder.indexOf(finalOrder[rank]);
-        // 40% chance to pull toward final
-        if (rand() < 0.4) {
-          mixed.push(finalOrder[rank]);
-        } else {
-          mixed.push(prev[rank]);
-        }
-      }
-      // Deduplicate (keep first occurrence)
-      const seen = new Set<number>();
-      const remaining = finalOrder.filter(d => true);
-      const deduped: number[] = [];
-      for (const d of mixed) {
-        if (!seen.has(d)) { seen.add(d); deduped.push(d); }
-      }
-      for (const d of finalOrder) {
-        if (!seen.has(d)) { seen.add(d); deduped.push(d); }
-      }
-      script[cp] = deduped.slice(0, n);
-    } else {
-      // Last 15%: lock to final order
-      script[cp] = [...finalOrder];
-    }
-  }
-  script[CHECKPOINTS - 1] = [...finalOrder];
-
-  // DRAMA GUARANTEE: ensure the last-place starter overtakes at least once
-  // Pick a random duck that starts last → force it to rank 1-3 at checkpoint 4-6
-  const lastStarter = script[0][n - 1];
-  const dramaCP = 4 + Math.floor(rand() * 3); // checkpoint 4,5, or 6
-  const dramaRank = Math.floor(rand() * Math.min(3, n)); // rank 0,1,2
-  if (script[dramaCP] && dramaCP < CHECKPOINTS - 2) {
-    const cur = script[dramaCP].indexOf(lastStarter);
-    if (cur !== -1) {
-      script[dramaCP].splice(cur, 1);
-      script[dramaCP].splice(dramaRank, 0, lastStarter);
-    }
-  }
-
-  return script;
+function buildPacePlan(n: number): DuckInternal[] {
+  return Array.from({ length: n }, () => {
+    const base = BASE_MIN + Math.random() * BASE_SPREAD;
+    const arch = archetypeFactors(rollArchetype());
+    const segmentSpeeds = Array.from({ length: SEGMENTS }, (_, seg) => {
+      const factor = (SEG_MIN + Math.random() * SEG_SPREAD) * arch[seg];
+      return Math.min(SPEED_MAX, Math.max(SPEED_MIN, base * factor));
+    });
+    return {
+      segmentSpeeds,
+      noisePhase: Math.random() * Math.PI * 2,
+    };
+  });
 }
 
 /* ─────────────────────────────────────────────────────────────
    RACE ENGINE
 ───────────────────────────────────────────────────────────── */
-
-type DuckInternal = {
-  /** Target X position driven by narrative script */
-  targetX: number;
-  /** Current smoothed speed */
-  spd: number;
-  /** Small noise offset for organic movement */
-  noisePhase: number;
-  noiseSpeed: number;
-};
 
 export class RaceEngine {
   status: RaceStatus = 'ready';
@@ -150,8 +109,6 @@ export class RaceEngine {
 
   private nextRank = 1;
   private internals: DuckInternal[] = [];
-  /** script[checkpoint][rank] = duck id */
-  private script: number[][] = [];
   private trackLen = RACE_CONFIG.track.length;
 
   get timeRemaining() {
@@ -181,14 +138,8 @@ export class RaceEngine {
       finished: false, rank: 0,
     }));
 
-    this.script = buildScript(n, this.winnerCount);
-
-    this.internals = this.racers.map(() => ({
-      targetX: 0,
-      spd: 0,
-      noisePhase: Math.random() * Math.PI * 2,
-      noiseSpeed: 0.8 + Math.random() * 0.8,
-    }));
+    // Bốc lộ trình tốc độ ngẫu nhiên cho từng vịt
+    this.internals = buildPacePlan(n);
   }
 
   reset() { this._build(); }
@@ -221,61 +172,30 @@ export class RaceEngine {
       this._forceFinish(); return;
     }
 
-    // ── Estimate race progress (0→1) based on the leader ──
-    const maxX = Math.max(...this.racers.map(r => r.x));
-    const raceProgress = Math.min(1, maxX / this.trackLen);
-
-    // ── Which checkpoint are we between? ──
-    const cpFloat = raceProgress * 10; // 0→10
-    const cpLo = Math.min(9, Math.floor(cpFloat));
-    const cpHi = Math.min(10, cpLo + 1);
-    const cpT = cpFloat - cpLo; // interpolation factor 0→1
-
-    // ── Compute target X for each duck from script ──
     for (let i = 0; i < n; i++) {
       const s = this.internals[i];
       const r = this.racers[i];
       if (r.finished) continue;
 
-      // Find this duck's rank at lo and hi checkpoint
-      const rankLo = this.script[cpLo].indexOf(i);
-      const rankHi = this.script[cpHi].indexOf(i);
+      // Đoạn hiện tại theo tiến độ trên track (0 → SEGMENTS-1)
+      const frac = Math.min(0.9999, r.x / this.trackLen);
+      const seg = Math.min(SEGMENTS - 1, Math.floor(frac * SEGMENTS));
 
-      // Convert rank → target X
-      // rank 0 = leader = furthest ahead
-      // We spread ranks evenly over 80% of the visible pack range
-      const packFront = Math.min(this.trackLen * 0.98, maxX + 2);
-      const packSpread = Math.max(8, Math.min(40, packFront * 0.35));
+      // Target speed của đoạn + wobble nhỏ cho tự nhiên
+      s.noisePhase += d * 2.1;
+      const wobble = 1 + Math.sin(s.noisePhase) * WOBBLE
+                          + Math.sin(s.noisePhase * 2.7) * WOBBLE * 0.5;
+      const target = s.segmentSpeeds[seg] * wobble;
 
-      const xLo = packFront - (rankLo / Math.max(1, n - 1)) * packSpread;
-      const xHi = packFront - (rankHi / Math.max(1, n - 1)) * packSpread;
-      const narrativeX = xLo + (xHi - xLo) * cpT;
+      // Đuổi theo target bằng gia tốc giới hạn → tăng/giảm êm, không phanh gấp
+      const diff = target - r.speed;
+      const maxDelta = ACCEL * d;
+      r.speed += Math.max(-maxDelta, Math.min(maxDelta, diff));
+      r.speed = Math.max(0, r.speed);
 
-      // Clamp to track
-      s.targetX = Math.max(0, Math.min(this.trackLen, narrativeX));
-
-      // ── Organic noise on top (small wobble so movement isn't robotic) ──
-      s.noisePhase += d * s.noiseSpeed;
-      const noise = Math.sin(s.noisePhase) * 0.6 + Math.sin(s.noisePhase * 2.3) * 0.3;
-
-      // ── Drive toward targetX with spring ──
-      const diff = (s.targetX + noise) - r.x;
-
-      // Speed = how fast we need to close the gap
-      // Add base speed so ducks always move forward
-      const baseSpeed = 8 + Math.sin(s.noisePhase * 0.5) * 2;
-      const springSpeed = diff * 4.5; // proportional pull
-      const targetSpd = baseSpeed + springSpeed;
-
-      // Warmup
-      const warmup = Math.min(1, this.time / 1.5);
-      const clampedSpd = Math.max(2, Math.min(22, targetSpd)) * warmup;
-
-      s.spd += (clampedSpd - s.spd) * (1 - Math.exp(-d / 0.25));
-      r.speed = Math.max(0, s.spd);
-
-      r.x = Math.max(r.x, r.x + s.spd * d); // never go backward
-      r.animPhase += d * 6;
+      r.x += r.speed * d;
+      // Nhịp bước bám theo tốc độ thật → nhanh thì chân nhanh
+      r.animPhase += d * (4.5 + r.speed * 0.5);
 
       if (r.x >= this.trackLen) {
         r.x = this.trackLen;
@@ -289,11 +209,10 @@ export class RaceEngine {
   }
 
   private _forceFinish() {
-    // Respect final script order
-    const finalOrder = this.script[10];
-    const unfinished = this.racers.filter(r => !r.finished);
-    // Sort by final script rank
-    unfinished.sort((a, b) => finalOrder.indexOf(a.id) - finalOrder.indexOf(b.id));
+    // Hết giờ: xếp hạng theo vị trí X thực tế tại thời điểm đó
+    const unfinished = this.racers
+      .filter(r => !r.finished)
+      .sort((a, b) => b.x - a.x);
     for (const r of unfinished) {
       r.x = this.trackLen;
       r.finished = true;

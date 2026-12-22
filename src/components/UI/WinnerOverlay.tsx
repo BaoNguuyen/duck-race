@@ -14,7 +14,6 @@ const MEDAL: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' };
 export function WinnerOverlay({ leaderboard, winnerCount, eliminate, onReset, onRaceAgain, onNextRound }: Props) {
   const winners  = leaderboard.slice(0, winnerCount);
   const losers   = leaderboard.slice(winnerCount);
-  const total    = leaderboard.length;
 
   return (
     <div className="winner-overlay">
