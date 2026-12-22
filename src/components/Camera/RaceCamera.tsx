@@ -7,6 +7,7 @@ export type CameraMode =
   | 'chase'     // behind the leader, classic 3rd-person
   | 'iso'       // diagonal high-right angle — between chase and side
   | 'side'      // lateral, sees full pack width
+  | 'isoback'   // iso flipped: ahead of leader looking back — ducks run toward camera
   | 'overview'  // high bird's-eye following the leader
   | 'finish'    // fixed at finish line looking back
   | 'dramatic'; // low angle ahead of leader
@@ -53,19 +54,26 @@ export function RaceCamera({ mode, leaderX, leaderZ, trackWidth }: Props) {
         tmpLook.set(lx, 0.5, 0);
         break;
 
-      /* ---- 4. Overview: high bird's-eye ---- */
+      /* ---- 4. IsoBack: same iso angle but flipped — camera ahead of the
+             leader looking backward, ducks run toward the lens ---- */
+      case 'isoback':
+        tmpPos.set(lx + 10, 9, hw + 13);
+        tmpLook.set(lx - 5,  0.6, 0);
+        break;
+
+      /* ---- 5. Overview: high bird's-eye ---- */
       case 'overview':
         tmpPos.set(lx - 30, 55, 0);
         tmpLook.set(lx + 20,  0, 0);
         break;
 
-      /* ---- 5. Finish: static camera at the finish line ---- */
+      /* ---- 6. Finish: static camera at the finish line ---- */
       case 'finish':
         tmpPos.set(trackLen + 18, 6, 0);
         tmpLook.set(trackLen - 20, 0.5, 0);
         break;
 
-      /* ---- 6. Dramatic: low angle, ducks running toward camera ---- */
+      /* ---- 7. Dramatic: low angle, ducks running toward camera ---- */
       case 'dramatic':
         tmpPos.set(lx + 14, 1.4, leaderZ + 1.5);
         tmpLook.set(lx - 2,  0.9, leaderZ);

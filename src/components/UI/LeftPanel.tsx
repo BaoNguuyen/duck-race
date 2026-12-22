@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { RaceEngine } from '../../game/raceEngine';
 import type { GaitParams } from '../../game/duckMovement';
+import { BGM_TRACKS, type BgmTrackId } from '../../game/audioManager';
 
 const DURATION_OPTIONS = [
   { label: '30s',   value: 30  },
@@ -56,6 +57,36 @@ function fmt(sec: number) {
   return m > 0 ? `${m}:${String(s).padStart(2, '0')}` : `${s}s`;
 }
 
+/* ── Nhạc nền: chọn bài + mute ────────────────────────────── */
+
+function MusicDock({
+  track, onTrack, muted, onMute,
+}: {
+  track: BgmTrackId;
+  onTrack: (id: BgmTrackId) => void;
+  muted: boolean;
+  onMute: (m: boolean) => void;
+}) {
+  return (
+    <div className="lp-section lp-music">
+      <div className="lp-label">🎵 Nhạc nền</div>
+      <div className="lp-music-row">
+        {BGM_TRACKS.map(t => (
+          <button key={t.id}
+            className={`lp-dur-btn lp-music-btn${track === t.id ? ' active' : ''}`}
+            onClick={() => onTrack(t.id)}>
+            {t.icon} {t.label}
+          </button>
+        ))}
+        <button className="lp-dur-btn lp-music-btn"
+          onClick={() => onMute(!muted)}>
+          {muted ? '🔇 Tắt' : '🔊 Bật'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /* ── Setup pane ───────────────────────────────────────────── */
 
 type SetupProps = {
@@ -66,11 +97,16 @@ type SetupProps = {
   gaitParams: GaitParams;
   onGaitChange: (p: GaitParams) => void;
   onStart: (names: string[], duration: number, winnerCount: number, eliminate: boolean) => void;
+  bgmTrack: BgmTrackId;
+  onBgmTrack: (id: BgmTrackId) => void;
+  bgmMuted: boolean;
+  onBgmMute: (m: boolean) => void;
 };
 
 export function SetupPanel({
   initialNames, initialDuration, initialWinnerCount, initialEliminate,
   gaitParams, onGaitChange, onStart,
+  bgmTrack, onBgmTrack, bgmMuted, onBgmMute,
 }: SetupProps) {
   const [raw,          setRaw]          = useState(initialNames);
   const [duration,     setDuration]     = useState(initialDuration);
@@ -155,6 +191,7 @@ export function SetupPanel({
       </button>
       {!valid && <div className="lp-warn">Nhập ít nhất 2 người</div>}
 
+      <MusicDock track={bgmTrack} onTrack={onBgmTrack} muted={bgmMuted} onMute={onBgmMute} />
       <DuckTuning params={gaitParams} onChange={onGaitChange} />
     </div>
   );
@@ -170,9 +207,13 @@ type RaceProps = {
   onGaitChange: (p: GaitParams) => void;
   onPause: () => void;
   onReset: () => void;
+  bgmTrack: BgmTrackId;
+  onBgmTrack: (id: BgmTrackId) => void;
+  bgmMuted: boolean;
+  onBgmMute: (m: boolean) => void;
 };
 
-export function RacePanel({ engine, winnerCount, eliminate, gaitParams, onGaitChange, onPause, onReset }: RaceProps) {
+export function RacePanel({ engine, winnerCount, eliminate, gaitParams, onGaitChange, onPause, onReset, bgmTrack, onBgmTrack, bgmMuted, onBgmMute }: RaceProps) {
   const { status } = engine;
   const canPause = status === 'running' || status === 'paused';
   const isActive = status === 'running' || status === 'paused' || status === 'countdown';
@@ -228,6 +269,7 @@ export function RacePanel({ engine, winnerCount, eliminate, gaitParams, onGaitCh
         </button>
       </div>
 
+      <MusicDock track={bgmTrack} onTrack={onBgmTrack} muted={bgmMuted} onMute={onBgmMute} />
       <DuckTuning params={gaitParams} onChange={onGaitChange} />
 
       {/* Countdown overlay */}

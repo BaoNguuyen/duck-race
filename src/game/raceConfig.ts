@@ -19,7 +19,7 @@ export const RACE_CONFIG = {
     yawCorrectionDeg: 90,
   },
   track: {
-    length: 220,
+    length: 320,
     /** Wide enough for 50 ducks to run side by side and overtake. */
     width: 60,
     laneCount: 50,

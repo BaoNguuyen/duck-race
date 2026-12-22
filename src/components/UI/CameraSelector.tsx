@@ -10,9 +10,10 @@ const MODES: { id: CameraMode; label: string; icon: string; key: string }[] = [
   { id: 'chase',    label: 'Chase',    icon: '🎯', key: '1' },
   { id: 'iso',      label: 'Iso',      icon: '📐', key: '2' },
   { id: 'side',     label: 'Side',     icon: '👁',  key: '3' },
-  { id: 'overview', label: 'Top',      icon: '🗺',  key: '4' },
-  { id: 'finish',   label: 'Finish',   icon: '🏁', key: '5' },
-  { id: 'dramatic', label: 'Dramatic', icon: '🎬', key: '6' },
+  { id: 'isoback',  label: 'Iso ↺',    icon: '🔄', key: '4' },
+  { id: 'overview', label: 'Top',      icon: '🗺',  key: '5' },
+  { id: 'finish',   label: 'Finish',   icon: '🏁', key: '6' },
+  { id: 'dramatic', label: 'Dramatic', icon: '🎬', key: '7' },
 ];
 
 export function CameraSelector({ mode, onChange }: Props) {

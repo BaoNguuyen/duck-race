@@ -3,7 +3,7 @@ import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RACE_CONFIG } from './game/raceConfig';
 import { RaceEngine } from './game/raceEngine';
-import { audioManager } from './game/audioManager';
+import { audioManager, type BgmTrackId } from './game/audioManager';
 import { RaceScene } from './components/Race/RaceScene';
 import { RaceTrack } from './components/RaceTrack/RaceTrack';
 import { RaceCamera } from './components/Camera/RaceCamera';
@@ -27,6 +27,8 @@ export default function App() {
   const [camMode,          setCamMode]          = useState<CameraMode>('chase');
   const [racing,           setRacing]           = useState(false);
   const [gaitParams,       setGaitParams]       = useState<GaitParams>(DEFAULT_GAIT_PARAMS);
+  const [bgmTrack,         setBgmTrack]         = useState<BgmTrackId>('en');
+  const [bgmMuted,         setBgmMuted]         = useState(false);
 
   const engineRef   = useRef<RaceEngine | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -57,7 +59,11 @@ export default function App() {
     startUiTimer();
     setUiTick(t => t + 1);
     // Khởi động audio (cần user gesture — đã có vì user click nút)
-    audioManager.init().then(() => audioManager.startBgm());
+    audioManager.init().then(() => {
+      audioManager.setBgmTrack(bgmTrack);
+      audioManager.setMuted(bgmMuted);
+      audioManager.startBgm();
+    });
   };
 
   const handleStart = (names: string[], duration: number, winnerCount: number, eliminate: boolean) => {
@@ -109,6 +115,33 @@ export default function App() {
     prevFinished.current = !!finished;
   }, [finished]);
 
+  // Ambient quacks: vịt kêu ngẫu nhiên cách nhau ~2–5 giây trong lúc đua
+  useEffect(() => {
+    if (!racing || !engineRef.current) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const eng = engineRef.current;
+      const alive = eng?.racers.filter(r => !r.finished) ?? [];
+      const pool = alive.length ? alive : (eng?.racers ?? []);
+      if (pool.length) {
+        const r = pool[Math.floor(Math.random() * pool.length)];
+        audioManager.playQuack(r.id, 0.85 + Math.random() * 0.4);
+      }
+      timer = setTimeout(tick, 2200 + Math.random() * 3200);
+    };
+    timer = setTimeout(tick, 1500);
+    return () => clearTimeout(timer);
+  }, [racing, sceneKey]);
+
+  const handleBgmTrack = (id: BgmTrackId) => {
+    setBgmTrack(id);
+    audioManager.setBgmTrack(id); // đổi bài ngay nếu đang phát
+  };
+  const handleBgmMute = (m: boolean) => {
+    setBgmMuted(m);
+    audioManager.setMuted(m);
+  };
+
   return (
     <div className="app">
 
@@ -121,6 +154,10 @@ export default function App() {
           gaitParams={gaitParams}
           onGaitChange={setGaitParams}
           onStart={handleStart}
+          bgmTrack={bgmTrack}
+          onBgmTrack={handleBgmTrack}
+          bgmMuted={bgmMuted}
+          onBgmMute={handleBgmMute}
         />
       ) : (
         engine && (
@@ -132,6 +169,10 @@ export default function App() {
             onGaitChange={setGaitParams}
             onPause={handlePause}
             onReset={handleReset}
+            bgmTrack={bgmTrack}
+            onBgmTrack={handleBgmTrack}
+            bgmMuted={bgmMuted}
+            onBgmMute={handleBgmMute}
           />
         )
       )}
