@@ -1,2 +1,4 @@
 /node_modules
 /dist
+# file nhạc gốc nặng, không deploy
+music-originals/

@@ -22,6 +22,65 @@ type Props = {
  * DuckMovement driver. The engine.update() call lives here so it runs
  * in the R3F frame loop at the correct deltaTime.
  */
+/** Mũ ông già Noel — vành trắng, thân đỏ dài rủ xuống một bên, quả bông. */
+function makeSantaHat(): THREE.Group {
+  const g = new THREE.Group();
+  const red = new THREE.MeshStandardMaterial({ color: '#c62828', roughness: 0.55 });
+  const white = new THREE.MeshStandardMaterial({ color: '#fafafa', roughness: 0.7 });
+
+  // vành mũ trắng xòe
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.2, 0.04, 18), white);
+  brim.position.y = 0.15;
+  g.add(brim);
+
+  // thân mũ đỏ dài, rủ nghiêng sang một bên như mũ Noel thật
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.42, 16), red);
+  cone.position.set(0.03, 0.33, -0.03);
+  cone.rotation.set(-0.15, 0, 0.55); // rủ sang phải
+  g.add(cone);
+
+  // dải trắng viền gốc mũ
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.135, 0.07, 16), white);
+  band.position.set(0.005, 0.2, -0.008);
+  band.rotation.z = 0.12;
+  g.add(band);
+
+  // quả bông trắng ở đầu mũ rủ
+  const pom = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), white);
+  pom.position.set(0.16, 0.52, -0.1);
+  g.add(pom);
+  return g;
+}
+
+/** Lông đuôi màu riêng của từng vịt — gắn vào bone đuôi (duoi). */
+function makeTail(color: string): THREE.Group {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.6, side: THREE.DoubleSide });
+
+  // quạt lông đuôi: 3 lá dẹt xòe ra sau
+  const leafGeo = new THREE.ConeGeometry(0.07, 0.34, 4);
+  for (let i = -1; i <= 1; i++) {
+    const leaf = new THREE.Mesh(leafGeo, mat);
+    leaf.scale.set(0.35, 1, 1); // dẹt
+    leaf.position.set(i * 0.06, 0.12 + Math.abs(i) * -0.02, -0.12);
+    leaf.rotation.set(-1.9, 0, i * 0.45);
+    g.add(leaf);
+  }
+  return g;
+}
+
+function makeEyes(): THREE.Group {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color: '#14100c', roughness: 0.25 });
+  const geo = new THREE.SphereGeometry(0.032, 8, 8);
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(geo, mat);
+    eye.position.set(sx * 0.075, 0.1, 0.135);
+    g.add(eye);
+  }
+  return g;
+}
+
 /** Tên nổi trên đầu vịt */
 function DuckLabel({ name, color }: { name: string; color: string }) {
   return (
@@ -89,18 +148,24 @@ export function RaceScene({ engine, gaitParams, onDuckFinish }: Props) {
       const movement = new DuckMovement(mixer, action, rig);
       movement.state = 'idle';
 
-      // Tint the whole duck with its jersey colour (lightened so the
-      // light-grey base model still reads well), plus a soft emissive glow.
-      const jersey = new THREE.Color(racer.color);
-      const bodyTint = jersey.clone().lerp(new THREE.Color('#ffffff'), 0.45);
+      // Mũ Noel + mắt gắn vào bone đầu; lông đuôi màu riêng vào bone đuôi
+      if (rig.head) {
+        rig.head.add(makeSantaHat());
+        rig.head.add(makeEyes());
+      }
+      if (rig.tail) {
+        rig.tail.add(makeTail(racer.color));
+      }
+
+      // Vịt trắng; chỉ đuôi mang màu áo đấu của từng người
       cloned.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
         if (!mesh.isMesh || !mesh.material) return;
         const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
-        mat.color.copy(bodyTint);
-        mat.emissive.copy(jersey);
-        mat.emissiveIntensity = 0.18;
-        mat.roughness = 0.6;
+        mat.color.set('#ffffff');
+        mat.emissive.set('#000000');
+        mat.emissiveIntensity = 0;
+        mat.roughness = 0.65;
         mat.metalness = 0.0;
         mesh.material = mat;
       });

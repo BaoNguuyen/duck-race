@@ -434,7 +434,7 @@ function BambooFence({ len, w }: { len:number; w:number }) {
     const out: Array<{p:[number,number,number]}> = [];
     for (let i = 0; i <= count; i++) {
       const x = i*spacing - 5;
-      out.push({p:[x, 0.575, fenceZ]},{p:[x, 0.575, -fenceZ]});
+      out.push({p:[x, 0.9, fenceZ]},{p:[x, 0.9, -fenceZ]});
     }
     return out;
   }, [count, fenceZ]);
@@ -443,14 +443,14 @@ function BambooFence({ len, w }: { len:number; w:number }) {
   return (
     <group>
       <instancedMesh ref={postsRef} args={[undefined,undefined,posts.length]} castShadow>
-        <cylinderGeometry args={[0.07, 0.09, 1.15, 6]} />
+        <cylinderGeometry args={[0.07, 0.09, 1.8, 6]} />
         <meshStandardMaterial color="#b89040" roughness={0.9} />
       </instancedMesh>
       {[fenceZ, -fenceZ].map(fz => (
         <group key={fz}>
-          {[0.45, 0.85].map(hy => (
+          {[1.3, 0.65].map(hy => (
             <mesh key={hy} position={[len/2, hy, fz]} castShadow>
-              <boxGeometry args={[len+10, 0.08, 0.08]} />
+              <boxGeometry args={[len+10, 0.1, 0.1]} />
               <meshStandardMaterial color="#c8a052" roughness={0.85} />
             </mesh>
           ))}
@@ -717,40 +717,6 @@ function useNeonInstances(
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     mesh.computeBoundingSphere();
   }, [ref, items]);
-}
-
-/* Dây đèn neon chạy dọc hai mép đường — bóng đèn nhỏ theo đường cong parabol */
-function NeonStringLights({ len, w }: { len:number; w:number }) {
-  const ref = useRef<THREE.InstancedMesh>(null);
-  const fenceZ = w/2 + 1.0;
-  const spacing = CFG.scenery.fencePostSpacing;
-
-  const items = useMemo(() => {
-    const out: Array<{p:[number,number,number];c:string}> = [];
-    let ci = 0;
-    for (let x0 = -5; x0 < len + 15; x0 += spacing) {
-      const x1 = x0 + spacing;
-      for (const side of [1, -1]) {
-        const z = side * fenceZ;
-        const N = 8;
-        for (let i = 0; i < N; i++) {
-          const t = (i + 0.5) / N;
-          const x = x0 + t * (x1 - x0);
-          const y = 2.1 - 0.6 * 4 * t * (1 - t); // parabol sag
-          out.push({ p: [x, y, z], c: NEON_PALETTE[ci++ % NEON_PALETTE.length] });
-        }
-      }
-    }
-    return out;
-  }, [len, w, fenceZ, spacing]);
-  useNeonInstances(ref, items);
-
-  return (
-    <instancedMesh ref={ref} args={[undefined, undefined, items.length]} frustumCulled={false}>
-      <sphereGeometry args={[1, 8, 6]} />
-      <meshBasicMaterial color="#ffffff" />
-    </instancedMesh>
-  );
 }
 
 /* Dây neon neon-dạng vòng cung ngang cổng (start/finish) + ngôi sao vàng trên nóc */
@@ -1268,7 +1234,6 @@ export function RaceTrack({ trackWidth }: { trackWidth: number }) {
       <Gate x={len} label="ĐÍCH"       w={w} />
 
       {/* Giáng sinh + neon */}
-      <NeonStringLights len={len} w={w} />
       <NeonCurbs len={len} w={w} />
       <NeonArchGates len={len} w={w} />
       <NeonBillboards len={len} w={w} />
