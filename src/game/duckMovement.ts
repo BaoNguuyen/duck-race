@@ -93,7 +93,7 @@ export class DuckMovement {
     if (body) {
       body.rotateY(s * sw);
       body.rotateZ(s * cfg.rollRad * this.params.sway * this.strideW);
-      body.position.y += Math.sin(2 * this.phase) * cfg.bobY * this.params.bob * this.strideW;
+      // KHÔNG dùng body.position.y — làm chân trông dài ra
     }
     if (tail) {
       tail.rotateY(sTail * sw * cfg.tailGain);
@@ -109,7 +109,7 @@ export class DuckMovement {
     if (this.strideW > 0.05) return;
     const cfg = RACE_CONFIG.animation;
     const t   = this.time;
-    if (this.rig.body) this.rig.body.position.y += Math.sin(t * cfg.breathHz * Math.PI * 2) * cfg.breathY;
+    // Chỉ dùng rotation, không dùng position.y
     this.rig.neck?.rotateX(Math.sin(t * cfg.breathHz * Math.PI * 2) * cfg.neckSwayRad);
     this.rig.tail?.rotateY(Math.sin(t * cfg.tailIdleHz * Math.PI * 2) * cfg.tailIdleRad);
   }
@@ -119,7 +119,7 @@ export class DuckMovement {
     if (this.state !== 'finish') return;
     const cfg = RACE_CONFIG.animation;
     const hop = Math.abs(Math.sin(this.time * cfg.hopHz * Math.PI * 2));
-    if (this.rig.body) this.rig.body.position.y += hop * cfg.hopY;
+    // Không dùng body.position.y — tắt hoàn toàn để tránh chân dài
     this.rig.neck?.rotateX(-hop * cfg.hopNeckRad);
   }
 }

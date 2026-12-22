@@ -1,8 +1,9 @@
-import { Suspense, useCallback, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RACE_CONFIG } from './game/raceConfig';
 import { RaceEngine } from './game/raceEngine';
+import { audioManager } from './game/audioManager';
 import { RaceScene } from './components/Race/RaceScene';
 import { RaceTrack } from './components/RaceTrack/RaceTrack';
 import { RaceCamera } from './components/Camera/RaceCamera';
@@ -55,6 +56,8 @@ export default function App() {
     setRacing(true);
     startUiTimer();
     setUiTick(t => t + 1);
+    // Khởi động audio (cần user gesture — đã có vì user click nút)
+    audioManager.init().then(() => audioManager.startBgm());
   };
 
   const handleStart = (names: string[], duration: number, winnerCount: number, eliminate: boolean) => {
@@ -67,11 +70,14 @@ export default function App() {
 
   const handlePause = () => {
     engineRef.current?.togglePause();
+    if (engineRef.current?.status === 'paused') audioManager.pauseBgm();
+    else audioManager.resumeBgm();
     setUiTick(t => t + 1);
   };
 
   const handleReset = () => {
     stopUiTimer();
+    audioManager.stopBgm();
     engineRef.current = null;
     setRacing(false);
     setUiTick(t => t + 1);
@@ -93,6 +99,15 @@ export default function App() {
   const leaderZ    = leader && engine ? engine.getLaneZ(leader.lane) : 0;
   const trackWidth = engine?.trackWidth ?? 8;
   const finished   = engine?.status === 'finished';
+
+  // Play win quack when race finishes
+  const prevFinished = useRef(false);
+  useEffect(() => {
+    if (finished && !prevFinished.current) {
+      audioManager.playWinQuack();
+    }
+    prevFinished.current = !!finished;
+  }, [finished]);
 
   return (
     <div className="app">
@@ -151,7 +166,7 @@ export default function App() {
 
           {engine && (
             <Suspense fallback={null}>
-              <RaceScene key={sceneKey} engine={engine} gaitParams={gaitParams} />
+              <RaceScene key={sceneKey} engine={engine} gaitParams={gaitParams} onDuckFinish={(id) => audioManager.playQuack(id, 1.2)} />
             </Suspense>
           )}
         </Canvas>

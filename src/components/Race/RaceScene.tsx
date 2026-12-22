@@ -12,6 +12,7 @@ import { RaceEngine } from '../../game/raceEngine';
 type Props = {
   engine: RaceEngine;
   gaitParams: GaitParams;
+  onDuckFinish?: (duckId: number) => void;
 };
 
 /**
@@ -49,7 +50,7 @@ function DuckLabel({ name, color }: { name: string; color: string }) {
   );
 }
 
-export function RaceScene({ engine, gaitParams }: Props) {
+export function RaceScene({ engine, gaitParams, onDuckFinish }: Props) {
   const { scene, animations } = useGLTF(RACE_CONFIG.model.url);
   const groupRef = useRef<THREE.Group>(null);
 
@@ -122,12 +123,17 @@ export function RaceScene({ engine, gaitParams }: Props) {
     };
   }, [ducks]);
 
+  const finishedRef = useRef<Set<number>>(new Set());
+  const quackTimerRef = useRef<number>(0);
   // Separate refs for label groups so we can update position each frame
   const labelRefs = useRef<(THREE.Group | null)[]>([]);
 
   useFrame((_, dt) => {
     engine.update(dt);
     const frozen = engine.status === 'paused';
+
+    // Track duck finish events for quack sound
+    quackTimerRef.current -= dt;
 
     ducks.forEach(({ racer, outer, movement }, i) => {
       const x = racer.x;
@@ -138,6 +144,12 @@ export function RaceScene({ engine, gaitParams }: Props) {
       // Update label position
       const lbl = labelRefs.current[i];
       if (lbl) { lbl.position.x = x; lbl.position.z = z; }
+
+      // Fire quack when duck just finished
+      if (racer.finished && !finishedRef.current.has(racer.id)) {
+        finishedRef.current.add(racer.id);
+        onDuckFinish?.(racer.id);
+      }
 
       if (engine.status === 'running' && !racer.finished) {
         movement.state = 'run';

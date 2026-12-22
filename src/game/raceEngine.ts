@@ -8,7 +8,6 @@ export type RacerState = {
   color: string;
   x: number;
   lane: number;
-  /** Visual speed this frame (m/s) */
   speed: number;
   animPhase: number;
   finished: boolean;
@@ -16,28 +15,6 @@ export type RacerState = {
 };
 
 export type RaceStatus = 'ready' | 'countdown' | 'running' | 'paused' | 'finished';
-
-/* ── Noise helpers ───────────────────────────────────────────── */
-
-/** Deterministic hash [0,1) from two integers */
-function hash(a: number, b: number): number {
-  let x = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
-  return x - Math.floor(x);
-}
-
-/**
- * Smooth value noise sampled at time t for a given duck/channel.
- * Frequency controls how fast it oscillates.
- */
-function vnoise(t: number, seed: number, freq: number): number {
-  const ft = t * freq;
-  const i  = Math.floor(ft);
-  const f  = ft - i;
-  const s  = f * f * (3 - 2 * f);            // smoothstep
-  return hash(seed, i) * (1 - s) + hash(seed, i + 1) * s;
-}
-
-/* ── Colors ──────────────────────────────────────────────────── */
 
 const DUCK_COLORS = [
   '#ff6b6b','#ffd166','#06d6a0','#118ab2','#ef476f',
@@ -52,36 +29,130 @@ const DUCK_COLORS = [
   '#0e7490','#4d7c0f','#7c2d12','#1e3a5f','#5b21b6',
 ];
 
-/* ── Per-duck internal state (not exposed to UI) ─────────────── */
+/* ─────────────────────────────────────────────────────────────
+   NARRATIVE SCRIPTING
+   
+   Trước khi đua, hệ thống viết "kịch bản" cho mỗi con vịt:
+   - Track chia thành N checkpoint (mỗi 10% một checkpoint)
+   - Mỗi checkpoint assign một target rank cho mỗi vịt
+   - Rank thay đổi nhiều ở giữa, lock về final order ở 85%+
+   - Đảm bảo: luôn có con leo từ cuối lên top, luôn có con
+     dẫn đầu bị vượt ít nhất 1 lần
+───────────────────────────────────────────────────────────── */
+
+function shuffle<T>(arr: T[], rand: () => number): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function seededRng(seed: number) {
+  let s = seed;
+  return () => {
+    s = (s * 1664525 + 1013904223) & 0xffffffff;
+    return (s >>> 0) / 0xffffffff;
+  };
+}
+
+/** Build a list of rank-orders at each 10% checkpoint (11 total: 0%…100%) */
+function buildScript(n: number, winnerCount: number): number[][] {
+  const rand = seededRng(Math.floor(Math.random() * 2 ** 30));
+  const CHECKPOINTS = 11; // 0%, 10%, 20%, ..., 100%
+
+  // Final order (checkpoint 10 = 100%)
+  const finalOrder = shuffle(Array.from({ length: n }, (_, i) => i), rand);
+
+  // script[cp][i] = duck index at rank i at checkpoint cp
+  const script: number[][] = Array.from({ length: CHECKPOINTS }, () => []);
+
+  // Start: random scramble
+  script[0] = shuffle(Array.from({ length: n }, (_, i) => i), rand);
+
+  // Mid checkpoints: interpolate with heavy shuffling
+  for (let cp = 1; cp < CHECKPOINTS - 1; cp++) {
+    const progress = cp / (CHECKPOINTS - 1); // 0→1
+
+    if (progress < 0.5) {
+      // First half: very chaotic, ignore final order
+      script[cp] = shuffle([...script[cp - 1]], rand);
+    } else if (progress < 0.85) {
+      // Second half: start nudging toward final order
+      const prev = script[cp - 1];
+      const mixed: number[] = [];
+      for (let rank = 0; rank < n; rank++) {
+        const finalRank = finalOrder.indexOf(finalOrder[rank]);
+        // 40% chance to pull toward final
+        if (rand() < 0.4) {
+          mixed.push(finalOrder[rank]);
+        } else {
+          mixed.push(prev[rank]);
+        }
+      }
+      // Deduplicate (keep first occurrence)
+      const seen = new Set<number>();
+      const remaining = finalOrder.filter(d => true);
+      const deduped: number[] = [];
+      for (const d of mixed) {
+        if (!seen.has(d)) { seen.add(d); deduped.push(d); }
+      }
+      for (const d of finalOrder) {
+        if (!seen.has(d)) { seen.add(d); deduped.push(d); }
+      }
+      script[cp] = deduped.slice(0, n);
+    } else {
+      // Last 15%: lock to final order
+      script[cp] = [...finalOrder];
+    }
+  }
+  script[CHECKPOINTS - 1] = [...finalOrder];
+
+  // DRAMA GUARANTEE: ensure the last-place starter overtakes at least once
+  // Pick a random duck that starts last → force it to rank 1-3 at checkpoint 4-6
+  const lastStarter = script[0][n - 1];
+  const dramaCP = 4 + Math.floor(rand() * 3); // checkpoint 4,5, or 6
+  const dramaRank = Math.floor(rand() * Math.min(3, n)); // rank 0,1,2
+  if (script[dramaCP] && dramaCP < CHECKPOINTS - 2) {
+    const cur = script[dramaCP].indexOf(lastStarter);
+    if (cur !== -1) {
+      script[dramaCP].splice(cur, 1);
+      script[dramaCP].splice(dramaRank, 0, lastStarter);
+    }
+  }
+
+  return script;
+}
+
+/* ─────────────────────────────────────────────────────────────
+   RACE ENGINE
+───────────────────────────────────────────────────────────── */
 
 type DuckInternal = {
-  /** Noise seed — unique per duck per race */
-  seed: number;
-  /** Current speed (m/s), smoothed toward target */
+  /** Target X position driven by narrative script */
+  targetX: number;
+  /** Current smoothed speed */
   spd: number;
-  /** Stamina: 0=exhausted → slow, 1=fresh → fast */
-  stamina: number;
-  /** Burst timer: > 0 means currently sprinting */
-  burstTimer: number;
-  /** Rest timer: > 0 means currently resting after burst */
-  restTimer: number;
+  /** Small noise offset for organic movement */
+  noisePhase: number;
+  noiseSpeed: number;
 };
-
-/* ══════════════════════════════════════════════════════════════
-   RaceEngine
-══════════════════════════════════════════════════════════════ */
 
 export class RaceEngine {
   status: RaceStatus = 'ready';
-  racers:   RacerState[]   = [];
+  racers: RacerState[] = [];
   time = 0;
   raceDuration: number;
-  winnerCount:  number;
+  winnerCount: number;
   countdownRemaining = 0;
   tick = 0;
 
   private nextRank = 1;
   private internals: DuckInternal[] = [];
+  /** script[checkpoint][rank] = duck id */
+  private script: number[][] = [];
+  private trackLen = RACE_CONFIG.track.length;
 
   get timeRemaining() {
     if (this.raceDuration <= 0) return Infinity;
@@ -90,7 +161,7 @@ export class RaceEngine {
 
   constructor(public names: string[], raceDuration = 0, winnerCount = 1) {
     this.raceDuration = raceDuration;
-    this.winnerCount  = Math.max(1, Math.min(winnerCount, names.length - 1));
+    this.winnerCount = Math.max(1, Math.min(winnerCount, Math.max(1, names.length - 1)));
     this._build();
   }
 
@@ -100,32 +171,34 @@ export class RaceEngine {
     this.countdownRemaining = 0;
     this.nextRank = 1;
     this.tick = 0;
+    const n = this.names.length;
 
     this.racers = this.names.map((name, i) => ({
       id: i, name,
       color: DUCK_COLORS[i % DUCK_COLORS.length],
-      x: 0, lane: i,
-      speed: 0,
+      x: 0, lane: i, speed: 0,
       animPhase: Math.random() * Math.PI * 2,
       finished: false, rank: 0,
     }));
 
-    // Each duck gets truly random seeds every race
-    this.internals = this.racers.map((_, i) => ({
-      seed:        Math.floor(Math.random() * 999983) + i * 1000,
-      spd:         0,
-      stamina:     0.5 + Math.random() * 0.5,   // random starting stamina
-      burstTimer:  0,
-      restTimer:   0,
+    this.script = buildScript(n, this.winnerCount);
+
+    this.internals = this.racers.map(() => ({
+      targetX: 0,
+      spd: 0,
+      noisePhase: Math.random() * Math.PI * 2,
+      noiseSpeed: 0.8 + Math.random() * 0.8,
     }));
   }
 
-  reset()           { this._build(); }
-  startCountdown()  {
+  reset() { this._build(); }
+
+  startCountdown() {
     if (this.status !== 'ready') return;
     this.status = 'countdown';
     this.countdownRemaining = 3.5;
   }
+
   togglePause() {
     if (this.status === 'running') this.status = 'paused';
     else if (this.status === 'paused') this.status = 'running';
@@ -141,86 +214,71 @@ export class RaceEngine {
     if (this.status !== 'running') return;
 
     this.time += dt;
-    const trackLen = RACE_CONFIG.track.length;
+    const d = Math.min(dt, 1 / 20);
+    const n = this.racers.length;
 
     if (this.raceDuration > 0 && this.time >= this.raceDuration) {
       this._forceFinish(); return;
     }
 
-    const d = Math.min(dt, 1 / 20);
+    // ── Estimate race progress (0→1) based on the leader ──
+    const maxX = Math.max(...this.racers.map(r => r.x));
+    const raceProgress = Math.min(1, maxX / this.trackLen);
 
-    for (let i = 0; i < this.racers.length; i++) {
-      const r = this.racers[i];
+    // ── Which checkpoint are we between? ──
+    const cpFloat = raceProgress * 10; // 0→10
+    const cpLo = Math.min(9, Math.floor(cpFloat));
+    const cpHi = Math.min(10, cpLo + 1);
+    const cpT = cpFloat - cpLo; // interpolation factor 0→1
+
+    // ── Compute target X for each duck from script ──
+    for (let i = 0; i < n; i++) {
       const s = this.internals[i];
+      const r = this.racers[i];
       if (r.finished) continue;
 
-      /* ── 1. Stamina model ────────────────────────────────── */
-      // Stamina drains when running fast, recovers slowly
-      if (s.burstTimer > 0) {
-        s.stamina -= d * 0.18;   // drain during burst
-      } else {
-        s.stamina += d * 0.08;   // slow recovery
-      }
-      s.stamina = Math.max(0, Math.min(1, s.stamina));
+      // Find this duck's rank at lo and hi checkpoint
+      const rankLo = this.script[cpLo].indexOf(i);
+      const rankHi = this.script[cpHi].indexOf(i);
 
-      /* ── 2. Burst / rest cycle ───────────────────────────── */
-      if (s.burstTimer > 0) {
-        s.burstTimer -= d;
-        if (s.burstTimer <= 0 || s.stamina < 0.08) {
-          // end of burst → mandatory rest
-          s.restTimer = 0.8 + Math.random() * 1.4;
-          s.burstTimer = 0;
-        }
-      } else if (s.restTimer > 0) {
-        s.restTimer -= d;
-      } else {
-        // decide: burst or not?
-        // Higher chance if stamina is high, lower if already ahead
-        const progress    = r.x / trackLen;
-        const burstChance = s.stamina * (0.4 - progress * 0.2);  // 0–0.4 → decays late
-        if (Math.random() < burstChance * d * 3) {
-          s.burstTimer = 0.6 + s.stamina * 1.8 + Math.random() * 1.0;
-        }
-      }
+      // Convert rank → target X
+      // rank 0 = leader = furthest ahead
+      // We spread ranks evenly over 80% of the visible pack range
+      const packFront = Math.min(this.trackLen * 0.98, maxX + 2);
+      const packSpread = Math.max(8, Math.min(40, packFront * 0.35));
 
-      /* ── 3. Target speed calculation ─────────────────────── */
-      // Base: smooth noise → 5–12 m/s organic wobble
-      const baseNoise   = vnoise(this.time, s.seed,       0.4);   // slow drift
-      const detailNoise = vnoise(this.time, s.seed + 500, 1.8);   // fast wobble
-      let   targetSpd   = 5 + baseNoise * 5 + detailNoise * 2;   // 5–12
+      const xLo = packFront - (rankLo / Math.max(1, n - 1)) * packSpread;
+      const xHi = packFront - (rankHi / Math.max(1, n - 1)) * packSpread;
+      const narrativeX = xLo + (xHi - xLo) * cpT;
 
-      // Burst: +4 to +9 m/s sprint
-      if (s.burstTimer > 0) {
-        const burstPower = s.stamina * 9;
-        targetSpd += 4 + burstPower;
-      }
+      // Clamp to track
+      s.targetX = Math.max(0, Math.min(this.trackLen, narrativeX));
 
-      // Rest penalty
-      if (s.restTimer > 0) {
-        targetSpd *= 0.35 + (1 - s.restTimer / 2.2) * 0.3;  // slow down hard
-      }
+      // ── Organic noise on top (small wobble so movement isn't robotic) ──
+      s.noisePhase += d * s.noiseSpeed;
+      const noise = Math.sin(s.noisePhase) * 0.6 + Math.sin(s.noisePhase * 2.3) * 0.3;
 
-      // Stamina penalty when exhausted
-      targetSpd *= 0.5 + s.stamina * 0.5;
+      // ── Drive toward targetX with spring ──
+      const diff = (s.targetX + noise) - r.x;
 
-      // Warm-up: first 2s gradually accelerate
-      const warmup = Math.min(1, this.time / 2);
-      targetSpd *= warmup;
+      // Speed = how fast we need to close the gap
+      // Add base speed so ducks always move forward
+      const baseSpeed = 8 + Math.sin(s.noisePhase * 0.5) * 2;
+      const springSpeed = diff * 4.5; // proportional pull
+      const targetSpd = baseSpeed + springSpeed;
 
-      // Clamp
-      targetSpd = Math.max(1.5, Math.min(20, targetSpd));
+      // Warmup
+      const warmup = Math.min(1, this.time / 1.5);
+      const clampedSpd = Math.max(2, Math.min(22, targetSpd)) * warmup;
 
-      /* ── 4. Smooth speed toward target ───────────────────── */
-      const tau = s.burstTimer > 0 ? 0.18 : 0.35;      // faster accel into burst
-      s.spd += (targetSpd - s.spd) * (1 - Math.exp(-d / tau));
-      r.speed = s.spd;
+      s.spd += (clampedSpd - s.spd) * (1 - Math.exp(-d / 0.25));
+      r.speed = Math.max(0, s.spd);
 
-      /* ── 5. Move ─────────────────────────────────────────── */
-      r.x += s.spd * d;
+      r.x = Math.max(r.x, r.x + s.spd * d); // never go backward
       r.animPhase += d * 6;
 
-      if (r.x >= trackLen) {
-        r.x = trackLen;
+      if (r.x >= this.trackLen) {
+        r.x = this.trackLen;
         r.finished = true;
         r.rank = this.nextRank++;
       }
@@ -231,10 +289,13 @@ export class RaceEngine {
   }
 
   private _forceFinish() {
-    const unfinished = this.racers
-      .filter(r => !r.finished)
-      .sort((a, b) => b.x - a.x);
+    // Respect final script order
+    const finalOrder = this.script[10];
+    const unfinished = this.racers.filter(r => !r.finished);
+    // Sort by final script rank
+    unfinished.sort((a, b) => finalOrder.indexOf(a.id) - finalOrder.indexOf(b.id));
     for (const r of unfinished) {
+      r.x = this.trackLen;
       r.finished = true;
       r.rank = this.nextRank++;
     }
