@@ -2,6 +2,11 @@ import { useState } from 'react';
 import type { RaceEngine } from '../../game/raceEngine';
 import type { GaitParams } from '../../game/duckMovement';
 import { BGM_TRACKS, type BgmTrackId } from '../../game/audioManager';
+import { SkinPanel } from './SkinPanel';
+import {
+  loadSkin, saveSkin, randomSkin,
+  type DuckSkin,
+} from '../../game/skins';
 
 const DURATION_OPTIONS = [
   { label: '30s',   value: 30  },
@@ -112,11 +117,25 @@ export function SetupPanel({
   const [duration,     setDuration]     = useState(initialDuration);
   const [winnerCount,  setWinnerCount]  = useState(initialWinnerCount);
   const [eliminate,    setEliminate]    = useState(initialEliminate);
+  const [skinOpen,     setSkinOpen]     = useState(false);
+  const [editIdx,      setEditIdx]      = useState(0);
+  const [editSkin,     setEditSkin]     = useState<DuckSkin>(() => randomSkin());
 
   const names = raw.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 50);
   const valid = names.length >= 2;
   const maxWinners = Math.max(1, names.length - 1);
   const safeWinners = Math.min(winnerCount, maxWinners);
+
+  const selectPlayer = (i: number) => {
+    setEditIdx(i);
+    const n = names[i];
+    setEditSkin(n ? (loadSkin(n) ?? randomSkin()) : randomSkin());
+  };
+  const changeSkin = (s: DuckSkin) => {
+    setEditSkin(s);
+    const n = names[editIdx];
+    if (n) saveSkin(n, s);
+  };
 
   return (
     <div className="left-panel">
@@ -182,6 +201,45 @@ export function SetupPanel({
           <div className="lp-elim-hint">
             Vòng sau còn <b>{names.length - safeWinners}</b> người
           </div>
+        )}
+      </div>
+
+      {/* Skin vịt */}
+      <div className="lp-tuning">
+        <button className="lp-tuning-toggle" onClick={() => setSkinOpen(o => !o)}>
+          <span>🎨 Skin vịt</span>
+          <span className="lp-tuning-arrow">{skinOpen ? '▲' : '▼'}</span>
+        </button>
+        {skinOpen && names.length > 0 && (
+          <div className="lp-tuning-body">
+            <div className="skin-player-row">
+              {names.slice(0, 12).map((n, i) => (
+                <button key={i}
+                  className={`skin-player-chip${editIdx === i ? ' active' : ''}`}
+                  onClick={() => selectPlayer(i)}>
+                  {n}
+                </button>
+              ))}
+              {names.length > 12 && <span className="lp-hint">+{names.length - 12} người khác</span>}
+            </div>
+            <div className="skin-editor-head">
+              <span className="skin-editor-name">{names[editIdx] ?? '—'}</span>
+              <button className="lp-reset-tuning"
+                onClick={() => {
+                  const s = randomSkin();
+                  setEditSkin(s);
+                  const n = names[editIdx];
+                  if (n) saveSkin(n, s);
+                }}>
+                🎲 Ngẫu nhiên
+              </button>
+            </div>
+            <SkinPanel skin={editSkin} onChange={changeSkin} />
+            <div className="lp-hint">Skin lưu theo tên — lần sau vào lại vẫn của bạn</div>
+          </div>
+        )}
+        {skinOpen && names.length === 0 && (
+          <div className="lp-tuning-body"><div className="lp-hint">Nhập tên người chơi trước</div></div>
         )}
       </div>
 

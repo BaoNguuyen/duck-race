@@ -1,4 +1,5 @@
 import { RACE_CONFIG } from './raceConfig';
+import type { DuckSkin } from './skins';
 
 export const LANE_WIDTH = 1.6;
 
@@ -6,6 +7,7 @@ export type RacerState = {
   id: number;
   name: string;
   color: string;
+  skin?: DuckSkin;
   x: number;
   lane: number;
   speed: number;
@@ -116,11 +118,14 @@ export class RaceEngine {
     return Math.max(0, this.raceDuration - this.time);
   }
 
-  constructor(public names: string[], raceDuration = 0, winnerCount = 1) {
+  constructor(public names: string[], raceDuration = 0, winnerCount = 1, skins?: (DuckSkin | undefined)[]) {
     this.raceDuration = raceDuration;
     this.winnerCount = Math.max(1, Math.min(winnerCount, Math.max(1, names.length - 1)));
+    this.skins = skins;
     this._build();
   }
+
+  private skins?: (DuckSkin | undefined)[];
 
   private _build() {
     this.status = 'ready';
@@ -133,6 +138,7 @@ export class RaceEngine {
     this.racers = this.names.map((name, i) => ({
       id: i, name,
       color: DUCK_COLORS[i % DUCK_COLORS.length],
+      skin: this.skins?.[i],
       x: 0, lane: i, speed: 0,
       animPhase: Math.random() * Math.PI * 2,
       finished: false, rank: 0,

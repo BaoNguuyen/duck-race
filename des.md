@@ -210,3 +210,34 @@ src/
 8. Panel trái: setup + in-race + duck tuning.
 9. Winner overlay đúng tên người thắng.
 10. trackWidth = duckCount × 1.6, track resize đúng.
+
+## 15. Roadmap mở rộng (v2)
+
+### Phase A — Skin & phụ kiện (frontend only)
+- Catalog skin trong `src/game/skins.ts`: `{ id, slot: 'hat'|'glasses'|'hair'|'tail'|'bag'|'scarf', colorOptions? }`.
+- Phụ kiện = primitives gắn vào bone (`dau`/`duoi`/`than`), pattern giống `makeSantaHat`/`makeTail` trong `RaceScene.tsx`.
+- Skin state = `{ tailColor, hat?, glasses?, hair?, bag?, scarf? }` truyền vào racer → `RaceScene` render.
+- UI: màn "TÙY CHỈNH VỊT" trước khi start (chọn màu đuôi + bật/tắt phụ kiện). Lưu localStorage theo tên.
+- Lưu ý: body là 1 skinned mesh/1 material → **không tô màu từng vùng**; phân biệt bằng phụ kiện + màu đuôi.
+
+### Phase B — Phòng chơi realtime
+- **Client-agnostic transport**: `src/game/net/` gồm `protocol.ts` (message types định nghĩa 1 lần), `RoomClient.ts` (interface), adapters `colyseusClient.ts` / `partykitClient.ts` (làm sau khi cần).
+- Flow: TẠO PHÒNG / NHẬP MÃ → roomCode 6 ký tự + QR (lib `qrcode`) → join → nhập tên → chọn skin → READY → admin chọn option → START.
+- Server chỉ phát **seed + players + skins**; mọi client chạy `raceEngine` deterministic → không sync state liên tục.
+- **Refactor bắt buộc**: engine thay `Math.random` bằng seeded RNG (mulberry32-style) — logic giữ nguyên.
+- Protocol messages: `join`, `ready`, `start {seed, duration, players[]}`, `event` (dự phòng cho Phase D).
+
+### Phase C — Server self-host Ubuntu
+- Stack: nginx (443 + Let's Encrypt) → Node.js + Colyseus (`server/` trong repo, ~150 dòng: lobby room, player list, seed broadcast, event relay).
+- Frontend Vercel giữ nguyên; env `VITE_GAME_SERVER=wss://api.domain`. `DEPLOY.md` viết sẵn từng bước.
+- Managed fallback (PartyKit/CF DO/Supabase) làm adapter sau nếu cần — client không đổi.
+
+### Phase D — Audience interaction (tương lai)
+- Message `{type:'audience', action, target, seq}` qua kênh event Phase B; engine áp buff có timestamp → mọi client đồng nhất.
+
+## 16. Kiến trúc frontend & pattern mở rộng
+
+- **Pattern**: config-driven. Mọi magic number nằm trong `raceConfig.ts`; decor/skin là component độc lập nhận props `{len, w}` hoặc gắn bone — dễ bật/tắt/đổi theme.
+- **Theme system (chuẩn bị cho admin chọn background)**: theme = object `{ id, name, sky, fog, ground, palette, decorFlags: {xmas:boolean, neon:boolean,...} }` định nghĩa trong `src/game/themes.ts`; `RaceTrack` đọc theme qua prop/context thay vì hardcode — thêm theme mới chỉ cần thêm object, không sửa component.
+- **Cấu trúc file** (sau refactor): `RaceTrack.tsx` chỉ còn composition (~98 dòng); `track.tsx` (mặt đường/vạch/cổng/rào/sân rơm), `scenery.tsx` (mương/cầu/cây/mây/đồi), `xmas.tsx` (toàn bộ decor Noel+neon), `textures.ts` (canvas textures), `utils.ts` (mulberry32, canvasTex, instancing helpers).
+- Skin accessories đặt trong `src/components/Race/Accessories.tsx` (tách từ RaceScene khi catalog lớn).

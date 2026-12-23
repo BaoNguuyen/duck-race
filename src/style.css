@@ -1393,3 +1393,33 @@ canvas {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* ── Skin panel ─────────────────────────────────────────── */
+.skin-panel { display: flex; flex-direction: column; gap: 8px; }
+.skin-row { display: flex; align-items: center; gap: 8px; }
+.skin-row-label { font-size: 12px; font-weight: 700; color: #8a6d3b; min-width: 34px; }
+.skin-swatches { display: flex; flex-wrap: wrap; gap: 5px; }
+.skin-swatch {
+  width: 20px; height: 20px; border-radius: 50%;
+  border: 2px solid rgba(0,0,0,0.15); cursor: pointer; padding: 0;
+  transition: transform 0.1s;
+}
+.skin-swatch:hover { transform: scale(1.15); }
+.skin-swatch.active { border-color: #222; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #222; }
+.skin-items { display: flex; flex-wrap: wrap; gap: 5px; }
+.skin-item {
+  width: 30px; height: 30px; border-radius: 8px; font-size: 16px;
+  background: #fff8ec; border: 2px solid #e8d5b5; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.1s;
+}
+.skin-item:hover { border-color: #c8a052; transform: translateY(-1px); }
+.skin-item.active { border-color: #d32f2f; background: #ffe9e9; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #d32f2f; }
+.skin-player-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+.skin-player-chip {
+  padding: 3px 9px; border-radius: 12px; font-size: 12px; font-weight: 700;
+  background: #fff8ec; border: 1.5px solid #e8d5b5; color: #5a4632; cursor: pointer;
+}
+.skin-player-chip.active { border-color: #d32f2f; background: #ffe9e9; color: #a02020; }
+.skin-editor-head { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 8px; }
+.skin-editor-name { font-weight: 800; font-size: 14px; color: #5a4632; }

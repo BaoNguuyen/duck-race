@@ -13,6 +13,7 @@ import { WinnerOverlay } from './components/UI/WinnerOverlay';
 import { CameraSelector } from './components/UI/CameraSelector';
 import type { CameraMode } from './components/Camera/RaceCamera';
 import { DEFAULT_GAIT_PARAMS, type GaitParams } from './game/duckMovement';
+import { skinForName } from './game/skins';
 
 const DEFAULT_NAMES    = 'Văn An\nBình Ca\nLưu Bị\nTào Tháo';
 const DEFAULT_DURATION = 60;
@@ -52,7 +53,7 @@ export default function App() {
 
   const launchRace = (names: string[], duration: number, winnerCount: number) => {
     stopUiTimer();
-    engineRef.current = new RaceEngine(names, duration, winnerCount);
+    engineRef.current = new RaceEngine(names, duration, winnerCount, names.map(skinForName));
     engineRef.current.startCountdown();
     setSceneKey(k => k + 1);
     setRacing(true);
