@@ -2,6 +2,7 @@ import {
   TAIL_COLORS, itemsOfSlot,
   type DuckSkin, type SkinSlot,
 } from '../../game/skins';
+import { DuckPreview } from './DuckPreview';
 
 const SLOTS: Array<{ slot: SkinSlot; label: string }> = [
   { slot: 'hat',     label: 'Mũ' },
@@ -28,6 +29,7 @@ export function SkinPanel({ skin, onChange }: Props) {
 
   return (
     <div className="skin-panel">
+      <DuckPreview skin={skin} height={140} />
       {/* Màu đuôi */}
       <div className="skin-row">
         <span className="skin-row-label">🦆 Đuôi</span>

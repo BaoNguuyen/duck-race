@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { RacerState } from '../../game/raceEngine';
 
 type Props = {
@@ -7,11 +8,13 @@ type Props = {
   onReset: () => void;
   onRaceAgain: () => void;
   onNextRound: (remainingNames: string[]) => void;
+  /** Chế độ online: thay toàn bộ cụm nút bằng actions riêng. */
+  customActions?: ReactNode;
 };
 
 const MEDAL: Record<number, string> = { 1: '🥇', 2: '🥈', 3: '🥉' };
 
-export function WinnerOverlay({ leaderboard, winnerCount, eliminate, onReset, onRaceAgain, onNextRound }: Props) {
+export function WinnerOverlay({ leaderboard, winnerCount, eliminate, onReset, onRaceAgain, onNextRound, customActions }: Props) {
   const winners  = leaderboard.slice(0, winnerCount);
   const losers   = leaderboard.slice(winnerCount);
 
@@ -53,6 +56,7 @@ export function WinnerOverlay({ leaderboard, winnerCount, eliminate, onReset, on
         <div className="winner-divider" />
 
         {/* Actions */}
+        {customActions ?? (
         <div className="winner-actions">
           <button className="btn btn-start winner-btn" onClick={onRaceAgain}>
             🔄 Đua lại
@@ -69,6 +73,7 @@ export function WinnerOverlay({ leaderboard, winnerCount, eliminate, onReset, on
             ✏️ Đổi người chơi
           </button>
         </div>
+        )}
 
       </div>
     </div>

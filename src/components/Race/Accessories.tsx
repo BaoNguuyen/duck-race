@@ -35,16 +35,19 @@ export function makeEyes(): THREE.Group {
 
 export function makeTail(color: string): THREE.Group {
   const g = new THREE.Group();
+  // Nâng quạt lên ngang mông: bone 'duoi' thấp, để yên quạt chúc xuống
+  // trông như túi lệch dưới bụng (đã verify bằng screenshot phân tích).
+  g.position.set(0, 0.2, -0.1);
   const mat = std(color, 0.6);
   mat.side = THREE.DoubleSide;
 
   // quạt lông đuôi: 3 lá dẹt xòe ra sau
-  const leafGeo = new THREE.ConeGeometry(0.07, 0.34, 4);
+  const leafGeo = new THREE.ConeGeometry(0.08, 0.4, 4);
   for (let i = -1; i <= 1; i++) {
     const leaf = new THREE.Mesh(leafGeo, mat);
     leaf.scale.set(0.35, 1, 1); // dẹt
-    leaf.position.set(i * 0.06, 0.12 + Math.abs(i) * -0.02, -0.12);
-    leaf.rotation.set(-1.9, 0, i * 0.45);
+    leaf.position.set(i * 0.07, 0.14 + Math.abs(i) * -0.02, -0.1);
+    leaf.rotation.set(-1.35, 0, i * 0.45);
     g.add(leaf);
   }
   return g;

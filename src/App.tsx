@@ -13,7 +13,10 @@ import { WinnerOverlay } from './components/UI/WinnerOverlay';
 import { CameraSelector } from './components/UI/CameraSelector';
 import type { CameraMode } from './components/Camera/RaceCamera';
 import { DEFAULT_GAIT_PARAMS, type GaitParams } from './game/duckMovement';
-import { skinForName } from './game/skins';
+import { skinForName, type DuckSkin } from './game/skins';
+import type { RoomClient } from './game/net/RoomClient';
+import type { RaceStartConfig, RoomState } from './game/net/protocol';
+import { LobbyPanel } from './components/UI/LobbyPanel';
 
 const DEFAULT_NAMES    = 'Văn An\nBình Ca\nLưu Bị\nTào Tháo';
 const DEFAULT_DURATION = 60;
@@ -30,9 +33,13 @@ export default function App() {
   const [gaitParams,       setGaitParams]       = useState<GaitParams>(DEFAULT_GAIT_PARAMS);
   const [bgmTrack,         setBgmTrack]         = useState<BgmTrackId>('en');
   const [bgmMuted,         setBgmMuted]         = useState(false);
+  const [online,           setOnline]           = useState(false);
+  const [roomState,        setRoomState]        = useState<RoomState | null>(null);
+  const [netClient,        setNetClient]        = useState<RoomClient | null>(null);
 
   const engineRef   = useRef<RaceEngine | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const clientRef   = useRef<RoomClient | null>(null);
   const [, setUiTick] = useState(0);
 
   const startUiTimer = useCallback(() => {
@@ -51,9 +58,9 @@ export default function App() {
     if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null; }
   };
 
-  const launchRace = (names: string[], duration: number, winnerCount: number) => {
+  const launchRace = (names: string[], duration: number, winnerCount: number, skins?: DuckSkin[], seed?: number) => {
     stopUiTimer();
-    engineRef.current = new RaceEngine(names, duration, winnerCount, names.map(skinForName));
+    engineRef.current = new RaceEngine(names, duration, winnerCount, skins, seed);
     engineRef.current.startCountdown();
     setSceneKey(k => k + 1);
     setRacing(true);
@@ -72,7 +79,7 @@ export default function App() {
     setSavedDuration(duration);
     setSavedWinnerCount(winnerCount);
     setSavedEliminate(eliminate);
-    launchRace(names, duration, winnerCount);
+    launchRace(names, duration, winnerCount, names.map(skinForName));
   };
 
   const handlePause = () => {
@@ -143,10 +150,66 @@ export default function App() {
     audioManager.setMuted(m);
   };
 
+  /* ── Online room ───────────────────────────────────────── */
+
+  const exitOnline = () => {
+    clientRef.current?.dispose();
+    clientRef.current = null;
+    setNetClient(null);
+    setRoomState(null);
+    setOnline(false);
+  };
+
+  const enterOnline = () => {
+    setOnline(true);
+    setRacing(false);
+    engineRef.current = null;
+  };
+
+  const handleRoomRaceStart = (cfg: RaceStartConfig) => {
+    // Mọi client nhận cùng config → engine deterministic giống hệt nhau
+    setSavedWinnerCount(cfg.winnerCount);
+    setSavedEliminate(cfg.eliminate);
+    setSavedDuration(cfg.duration);
+    const names = cfg.players.map(p => p.name);
+    launchRace(names, cfg.duration, cfg.winnerCount, cfg.players.map(p => p.skin), cfg.seed);
+  };
+
+  const isRoomAdmin = !!roomState && !!netClient && roomState.adminId === netClient.myId();
+
+  // Admin bấm "Về sảnh" → server phase='lobby' → cả phòng thoát race về sảnh.
+  // Chỉ thoát SAU KHI đã thấy phase 'racing' — tránh roomState 'lobby' cũ
+  // (đến trước raceStart) đá mình ra giữa chừng.
+  const sawRacingPhase = useRef(false);
+  useEffect(() => {
+    if (roomState?.phase === 'racing') sawRacingPhase.current = true;
+    if (online && sawRacingPhase.current && roomState?.phase === 'lobby' && racing) {
+      sawRacingPhase.current = false;
+      stopUiTimer();
+      engineRef.current = null;
+      setRacing(false);
+      setUiTick(t => t + 1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roomState?.phase, online, racing]);
+
+  const handleBackToLobby = () => {
+    if (isRoomAdmin) netClient?.resetRoom();
+    else netClient?.leave(); // non-admin rời phòng luôn cho đơn giản
+  };
+
   return (
     <div className="app">
 
       {!racing ? (
+        online ? (
+          <LobbyPanel
+            onRaceStart={handleRoomRaceStart}
+            onExit={exitOnline}
+            onClient={setNetClient}
+            onRoom={setRoomState}
+          />
+        ) : (
         <SetupPanel
           initialNames={savedNames}
           initialDuration={savedDuration}
@@ -155,11 +218,13 @@ export default function App() {
           gaitParams={gaitParams}
           onGaitChange={setGaitParams}
           onStart={handleStart}
+          onOnline={enterOnline}
           bgmTrack={bgmTrack}
           onBgmTrack={handleBgmTrack}
           bgmMuted={bgmMuted}
           onBgmMute={handleBgmMute}
         />
+        )
       ) : (
         engine && (
           <RacePanel
@@ -174,6 +239,7 @@ export default function App() {
             onBgmTrack={handleBgmTrack}
             bgmMuted={bgmMuted}
             onBgmMute={handleBgmMute}
+            hideReset={online}
           />
         )
       )}
@@ -225,10 +291,26 @@ export default function App() {
         <WinnerOverlay
           leaderboard={engine.getLeaderboard()}
           winnerCount={savedWinnerCount}
-          eliminate={savedEliminate}
+          eliminate={online ? false : savedEliminate}
           onReset={handleReset}
           onRaceAgain={handleRaceAgain}
           onNextRound={handleNextRound}
+          customActions={online ? (
+            <div className="winner-actions">
+              {isRoomAdmin ? (
+                <button className="btn btn-start winner-btn" onClick={handleBackToLobby}>
+                  🏠 VỀ SẢNH
+                </button>
+              ) : (
+                <button className="btn winner-btn-sec" disabled>
+                  ⏳ Chờ admin về sảnh…
+                </button>
+              )}
+              <button className="btn winner-btn-sec" onClick={exitOnline}>
+                🚪 Rời phòng
+              </button>
+            </div>
+          ) : undefined}
         />
       )}
     </div>

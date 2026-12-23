@@ -1,4 +1,5 @@
 import { RACE_CONFIG } from './raceConfig';
+import { mulberry32 } from './rng';
 import type { DuckSkin } from './skins';
 
 export const LANE_WIDTH = 1.6;
@@ -64,8 +65,10 @@ type Archetype = 'sprinter' | 'stalker' | 'closer' | 'random';
 
 const ARCH_SPRINT = 0.22, ARCH_STALK = 0.22, ARCH_CLOSE = 0.14; // còn lại 'random'
 
-function rollArchetype(): Archetype {
-  const r = Math.random();
+type Rng = () => number;
+
+function rollArchetype(rng: Rng): Archetype {
+  const r = rng();
   if (r < ARCH_SPRINT) return 'sprinter';
   if (r < ARCH_SPRINT + ARCH_STALK) return 'stalker';
   if (r < ARCH_SPRINT + ARCH_STALK + ARCH_CLOSE) return 'closer';
@@ -81,17 +84,17 @@ function archetypeFactors(kind: Archetype): number[] {
   }
 }
 
-function buildPacePlan(n: number): DuckInternal[] {
+function buildPacePlan(n: number, rng: Rng): DuckInternal[] {
   return Array.from({ length: n }, () => {
-    const base = BASE_MIN + Math.random() * BASE_SPREAD;
-    const arch = archetypeFactors(rollArchetype());
+    const base = BASE_MIN + rng() * BASE_SPREAD;
+    const arch = archetypeFactors(rollArchetype(rng));
     const segmentSpeeds = Array.from({ length: SEGMENTS }, (_, seg) => {
-      const factor = (SEG_MIN + Math.random() * SEG_SPREAD) * arch[seg];
+      const factor = (SEG_MIN + rng() * SEG_SPREAD) * arch[seg];
       return Math.min(SPEED_MAX, Math.max(SPEED_MIN, base * factor));
     });
     return {
       segmentSpeeds,
-      noisePhase: Math.random() * Math.PI * 2,
+      noisePhase: rng() * Math.PI * 2,
     };
   });
 }
@@ -112,16 +115,26 @@ export class RaceEngine {
   private nextRank = 1;
   private internals: DuckInternal[] = [];
   private trackLen = RACE_CONFIG.track.length;
+  private rng: Rng;
 
   get timeRemaining() {
     if (this.raceDuration <= 0) return Infinity;
     return Math.max(0, this.raceDuration - this.time);
   }
 
-  constructor(public names: string[], raceDuration = 0, winnerCount = 1, skins?: (DuckSkin | undefined)[]) {
+  constructor(
+    public names: string[],
+    raceDuration = 0,
+    winnerCount = 1,
+    skins?: (DuckSkin | undefined)[],
+    seed?: number,
+  ) {
     this.raceDuration = raceDuration;
     this.winnerCount = Math.max(1, Math.min(winnerCount, Math.max(1, names.length - 1)));
     this.skins = skins;
+    // Cùng seed → cùng pace plan → deterministic (multiplayer Phase B).
+    // Không truyền seed → random như cũ (solo chơi).
+    this.rng = mulberry32(seed ?? ((Math.random() * 0xffffffff) >>> 0));
     this._build();
   }
 
@@ -140,12 +153,12 @@ export class RaceEngine {
       color: DUCK_COLORS[i % DUCK_COLORS.length],
       skin: this.skins?.[i],
       x: 0, lane: i, speed: 0,
-      animPhase: Math.random() * Math.PI * 2,
+      animPhase: this.rng() * Math.PI * 2,
       finished: false, rank: 0,
     }));
 
     // Bốc lộ trình tốc độ ngẫu nhiên cho từng vịt
-    this.internals = buildPacePlan(n);
+    this.internals = buildPacePlan(n, this.rng);
   }
 
   reset() { this._build(); }

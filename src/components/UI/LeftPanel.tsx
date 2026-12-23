@@ -102,6 +102,7 @@ type SetupProps = {
   gaitParams: GaitParams;
   onGaitChange: (p: GaitParams) => void;
   onStart: (names: string[], duration: number, winnerCount: number, eliminate: boolean) => void;
+  onOnline?: () => void;
   bgmTrack: BgmTrackId;
   onBgmTrack: (id: BgmTrackId) => void;
   bgmMuted: boolean;
@@ -110,7 +111,7 @@ type SetupProps = {
 
 export function SetupPanel({
   initialNames, initialDuration, initialWinnerCount, initialEliminate,
-  gaitParams, onGaitChange, onStart,
+  gaitParams, onGaitChange, onStart, onOnline,
   bgmTrack, onBgmTrack, bgmMuted, onBgmMute,
 }: SetupProps) {
   const [raw,          setRaw]          = useState(initialNames);
@@ -247,6 +248,11 @@ export function SetupPanel({
         onClick={() => onStart(names, duration, safeWinners, eliminate)}>
         🏁 BẮT ĐẦU ĐUA
       </button>
+      {onOnline && (
+        <button className="btn btn-reset lp-btn-full" style={{ marginTop: 8 }} onClick={onOnline}>
+          🌐 CHƠI ONLINE
+        </button>
+      )}
       {!valid && <div className="lp-warn">Nhập ít nhất 2 người</div>}
 
       <MusicDock track={bgmTrack} onTrack={onBgmTrack} muted={bgmMuted} onMute={onBgmMute} />
@@ -269,9 +275,11 @@ type RaceProps = {
   onBgmTrack: (id: BgmTrackId) => void;
   bgmMuted: boolean;
   onBgmMute: (m: boolean) => void;
+  /** Chế độ online: ẩn nút ĐẶT LẠI (reset local sẽ lệch sync với phòng). */
+  hideReset?: boolean;
 };
 
-export function RacePanel({ engine, winnerCount, eliminate, gaitParams, onGaitChange, onPause, onReset, bgmTrack, onBgmTrack, bgmMuted, onBgmMute }: RaceProps) {
+export function RacePanel({ engine, winnerCount, eliminate, gaitParams, onGaitChange, onPause, onReset, bgmTrack, onBgmTrack, bgmMuted, onBgmMute, hideReset }: RaceProps) {
   const { status } = engine;
   const canPause = status === 'running' || status === 'paused';
   const isActive = status === 'running' || status === 'paused' || status === 'countdown';
@@ -322,9 +330,11 @@ export function RacePanel({ engine, winnerCount, eliminate, gaitParams, onGaitCh
             {status === 'paused' ? '▶ TIẾP TỤC' : '⏸ TẠM DỪNG'}
           </button>
         )}
-        <button className="btn btn-reset lp-btn-full" onClick={onReset}>
-          🔄 ĐẶT LẠI
-        </button>
+        {!hideReset && (
+          <button className="btn btn-reset lp-btn-full" onClick={onReset}>
+            🔄 ĐẶT LẠI
+          </button>
+        )}
       </div>
 
       <MusicDock track={bgmTrack} onTrack={onBgmTrack} muted={bgmMuted} onMute={onBgmMute} />

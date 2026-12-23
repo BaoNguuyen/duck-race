@@ -1423,3 +1423,36 @@ canvas {
 .skin-player-chip.active { border-color: #d32f2f; background: #ffe9e9; color: #a02020; }
 .skin-editor-head { display: flex; align-items: center; justify-content: space-between; margin: 4px 0 8px; }
 .skin-editor-name { font-weight: 800; font-size: 14px; color: #5a4632; }
+
+.duck-preview {
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 70%, rgba(120, 180, 255, .18), rgba(20, 40, 80, .35));
+  border: 1px solid rgba(255, 255, 255, .12);
+}
+.duck-preview canvas { display: block; }
+
+/* ── Lobby / online room ────────────────────────────────── */
+.room-qr {
+  display: block; margin: 8px auto; border-radius: 10px;
+  border: 3px solid #fff; box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+  background: #fff;
+}
+.room-ready { margin-left: auto; font-size: 11px; font-weight: 700; color: #b0a184; }
+.room-ready.on { color: #1b7a3d; }
+.room-code-box {
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(10, 40, 90, .7); border: 2px solid rgba(255, 200, 60, .4);
+  border-radius: 12px; padding: 10px 14px; margin: 10px 0;
+}
+.room-code-label { font-size: 11px; font-weight: 700; color: var(--accent); letter-spacing: 1px; }
+.room-code-value {
+  font-size: 20px; font-weight: 800; color: #fff; letter-spacing: 2px;
+  font-family: 'Baloo 2', sans-serif; user-select: all;
+}
+.room-code-copy {
+  margin-left: auto; padding: 6px 12px; border-radius: 8px; border: none; cursor: pointer;
+  background: var(--accent); color: #4a2e00; font-weight: 700; font-size: 12px;
+}
+.room-code-copy:hover { filter: brightness(1.1); }
