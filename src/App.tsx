@@ -34,6 +34,7 @@ export default function App() {
   const [bgmTrack,         setBgmTrack]         = useState<BgmTrackId>('en');
   const [bgmMuted,         setBgmMuted]         = useState(false);
   const [online,           setOnline]           = useState(false);
+  const [panelOpen,        setPanelOpen]        = useState(true);
   const [roomState,        setRoomState]        = useState<RoomState | null>(null);
   const [netClient,        setNetClient]        = useState<RoomClient | null>(null);
 
@@ -106,6 +107,12 @@ export default function App() {
     setSavedNames(remainingNames.join('\n'));
     launchRace(remainingNames, savedDuration, savedWinnerCount);
   };
+
+  // Mobile: tự thu panel khi vào race để nhìn rõ cảnh 3D
+  useEffect(() => {
+    if (!racing) return;
+    if (window.matchMedia('(max-width: 820px)').matches) setPanelOpen(false);
+  }, [racing]);
 
   const engine     = engineRef.current;
   const leader     = engine?.getLeaderboard()[0] ?? null;
@@ -199,7 +206,7 @@ export default function App() {
   };
 
   return (
-    <div className="app">
+    <div className={`app${panelOpen ? '' : ' panel-closed'}${racing ? ' racing' : ''}`}>
 
       {!racing ? (
         online ? (
@@ -313,6 +320,14 @@ export default function App() {
           ) : undefined}
         />
       )}
+
+      <button
+        className="panel-fab"
+        onClick={() => setPanelOpen(o => !o)}
+        aria-label={panelOpen ? 'Thu nhỏ bảng điều khiển' : 'Mở bảng điều khiển'}
+      >
+        {panelOpen ? '▼' : '▲'}
+      </button>
     </div>
   );
 }

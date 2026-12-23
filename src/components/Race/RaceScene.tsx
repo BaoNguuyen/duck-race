@@ -33,19 +33,7 @@ function DuckLabel({ name, color }: { name: string; color: string }) {
       style={{ pointerEvents: 'none' }}
       zIndexRange={[0, 10]}
     >
-      <div style={{
-        background: 'rgba(0,0,0,0.65)',
-        color: color,
-        padding: '2px 7px',
-        borderRadius: '8px',
-        fontSize: '70px',
-        fontWeight: 800,
-        fontFamily: 'Baloo 2, Nunito, sans-serif',
-        whiteSpace: 'nowrap',
-        border: `1px solid ${color}`,
-        textShadow: '0 1px 3px rgba(0,0,0,0.8)',
-        letterSpacing: '0.5px',
-      }}>
+      <div className="duck-tag-name" style={{ color, border: `1px solid ${color}` }}>
         {name}
       </div>
     </Html>

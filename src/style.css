@@ -1456,3 +1456,145 @@ canvas {
   background: var(--accent); color: #4a2e00; font-weight: 700; font-size: 12px;
 }
 .room-code-copy:hover { filter: brightness(1.1); }
+
+/* Tên nổi trên đầu vịt (trong scene 3D) */
+.duck-tag-name {
+  background: rgba(0,0,0,0.65);
+  padding: 2px 7px;
+  border-radius: 8px;
+  font-size: 70px;
+  font-weight: 800;
+  font-family: 'Baloo 2', Nunito, sans-serif;
+  white-space: nowrap;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+  letter-spacing: 0.5px;
+}
+
+/* Nút thu/mở panel — chỉ hiện trên mobile */
+.panel-fab { display: none; }
+
+/* =====================================================
+   MOBILE / TABLET (≤ 820px)
+   Panel trái → bottom sheet có thể thu gọn,
+   scene 3D full-width.
+   ===================================================== */
+@media (max-width: 820px) {
+  .scene-root { left: 0; }
+
+  .left-panel {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    width: auto;
+    max-height: 62vh;
+    gap: 10px;
+    padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    border-right: none;
+    border-top: 1px solid rgba(255, 209, 102, 0.25);
+    border-radius: 18px 18px 0 0;
+    transform: translateY(0);
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .app.panel-closed .left-panel {
+    transform: translateY(calc(100% - 52px));
+  }
+
+  .panel-fab {
+    display: flex;
+    position: absolute;
+    right: 12px;
+    bottom: 12px;
+    z-index: 40;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    line-height: 1;
+    color: var(--accent);
+    background: var(--panel);
+    border: 1px solid var(--panel-border);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+    cursor: pointer;
+  }
+  .app.racing .panel-fab { bottom: 84px; }
+
+  /* Leaderboard gọn lại, né góc phải trên */
+  .leaderboard {
+    top: 10px;
+    right: 10px;
+    width: 168px;
+    max-height: 34vh;
+    padding: 10px 12px;
+  }
+  .leaderboard-title { font-size: 12px; margin-bottom: 6px; }
+  .leaderboard-item { font-size: 11px; padding: 6px 8px; gap: 6px; }
+  .leaderboard-item .rank { min-width: 22px; }
+  .duck-name { font-size: 11px; }
+  .leaderboard-item .distance { font-size: 10px; }
+
+  /* Camera selector: full-width bottom bar, cuộn ngang */
+  .cam-selector {
+    left: 8px;
+    right: 8px;
+    transform: none;
+    bottom: 8px;
+    padding: 6px 8px;
+    gap: 8px;
+    max-width: none;
+    justify-content: center;
+    overflow-x: auto;
+  }
+  .cam-selector-title { display: none; }
+  .cam-selector-row { gap: 4px; }
+  .cam-btn { min-width: 44px; padding: 6px 7px; }
+  .cam-label { font-size: 9px; }
+  .cam-key { display: none; }
+  .cam-icon { font-size: 15px; }
+
+  /* Countdown & winner overlay */
+  .countdown { font-size: 68px; }
+  .countdown.go { font-size: 56px; }
+  .winner-card {
+    padding: 26px 20px;
+    margin: 0 16px;
+    max-width: 92vw;
+  }
+  .winner-emoji { font-size: 50px; }
+  .winner-name { font-size: 30px; }
+  .winner-label { font-size: 11px; letter-spacing: 3px; }
+  .winner-sub { font-size: 12px; margin-bottom: 18px; }
+  .winner-btn { padding: 12px 24px; font-size: 14px; }
+  .winner-actions { flex-direction: column; align-items: stretch; }
+  .winner-actions .btn { width: 100%; }
+
+  /* Panel internals — touch friendly */
+  .lp-logo { padding-bottom: 8px; }
+  .lp-duck { font-size: 24px; }
+  .lp-title { font-size: 15px; }
+  .lp-sub { font-size: 8px; }
+  .lp-label { font-size: 10px; }
+  .lp-hint { font-size: 9px; }
+  .lp-textarea { font-size: 16px; padding: 10px 12px; } /* 16px tránh iOS auto-zoom */
+  .lp-start-btn { padding: 13px; font-size: 14px; min-height: 46px; }
+  .lp-dur-btn { padding: 9px 4px; font-size: 11px; min-height: 38px; }
+  .lp-btn-full { min-height: 42px; }
+  .btn { min-height: 40px; }
+  .lp-timer-val { font-size: 20px; }
+  .lp-wbtn { width: 36px; height: 36px; font-size: 20px; }
+  .lp-wnum { font-size: 20px; min-width: 28px; }
+  .room-code-value { font-size: 16px; letter-spacing: 1px; }
+  .room-qr { width: 140px; height: 140px; }
+  .duck-tag-name { font-size: 34px; padding: 2px 6px; }
+
+  /* Skin editor — target chạm to hơn */
+  .skin-item { width: 40px; height: 40px; font-size: 20px; border-radius: 10px; }
+  .skin-swatch { width: 26px; height: 26px; }
+  .skin-player-chip { padding: 6px 12px; font-size: 13px; }
+  .skin-row { flex-wrap: wrap; }
+  .skin-row-label { min-width: 30px; font-size: 11px; }
+}
