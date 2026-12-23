@@ -97,8 +97,8 @@ export function DuckPreview({ skin, height = 150 }: { skin: DuckSkin; height?: n
       <Canvas
         dpr={[1, 1.5]}
         gl={{ antialias: true, alpha: true }}
-        camera={{ position: [2.9, 2.0, 3.2], fov: 40 }}
-        onCreated={({ camera }) => camera.lookAt(0, 1.35, 0)}
+        camera={{ position: [4.0, 2.8, 4.4], fov: 40 }}
+        onCreated={({ camera }) => camera.lookAt(0, 1.45, 0)}
       >
         <ambientLight intensity={0.75} />
         <directionalLight position={[3, 5, 2]} intensity={1.15} />
