@@ -39,7 +39,8 @@ export class LobbyRoom extends Room {
 
     this.onMessage('setReady', (client, payload: { ready?: boolean }) => {
       const me = this.players.get(client.sessionId);
-      if (me) {
+      // Admin là quản lý — không chơi nên không có trạng thái ready
+      if (me && !me.isAdmin) {
         me.ready = Boolean(payload?.ready ?? true);
         this.broadcastState();
       }
@@ -51,18 +52,29 @@ export class LobbyRoom extends Room {
         return;
       }
       if (this.phase !== 'lobby') return;
-      const ordered = [...this.players.values()].sort((a, b) => a.joinedAt - b.joinedAt);
+      // Admin không chơi — chỉ người chơi thường được xếp vịt
+      const racers = [...this.players.values()]
+        .filter(p => !p.isAdmin)
+        .sort((a, b) => a.joinedAt - b.joinedAt);
+      if (racers.length < 2) {
+        client.send('error', { message: 'Cần ít nhất 2 người chơi để đua' });
+        return;
+      }
+      if (!racers.every(p => p.ready)) {
+        client.send('error', { message: 'Chờ tất cả người chơi sẵn sàng' });
+        return;
+      }
       const config: RaceStartConfig = {
         seed: randomBytes(4).readUInt32LE(0),
         duration: Number(payload?.duration ?? 60),
         winnerCount: Math.max(1, Number(payload?.winnerCount ?? 1)),
         eliminate: Boolean(payload?.eliminate),
-        players: ordered.map(pl => ({ id: pl.id, name: pl.name, skin: pl.skin })),
+        players: racers.map(pl => ({ id: pl.id, name: pl.name, skin: pl.skin })),
       };
       this.phase = 'racing';
       this.broadcast('raceStart', config);
       this.broadcastState();
-      console.log(`[room ${this.roomCode}] race started — ${ordered.length} ducks, seed=${config.seed}`);
+      console.log(`[room ${this.roomCode}] race started — ${racers.length} ducks, seed=${config.seed}`);
     });
 
     this.onMessage('resetRoom', (client) => {
@@ -120,7 +132,10 @@ export class LobbyRoom extends Room {
       // Admin rời → người vào sớm nhất còn lại làm admin
       const next = [...this.players.values()].sort((a, b) => a.joinedAt - b.joinedAt)[0];
       this.adminId = next?.id ?? null;
-      if (next) next.isAdmin = true;
+      if (next) {
+        next.isAdmin = true;
+        next.ready = false; // chuyển vai trò player → quản lý, không còn đua
+      }
     }
     if (this.players.size === 0) {
       this.phase = 'lobby';

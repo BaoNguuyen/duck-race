@@ -37,7 +37,7 @@ export interface RaceStartConfig {
   duration: number;        // giây, 0 = vô hạn
   winnerCount: number;
   eliminate: boolean;
-  /** Thứ tự lane = thứ tự trong mảng này (đã sort ổn định). */
+  /** Chỉ NGƯỜI CHƠI (admin/quản lý bị loại) — thứ tự lane = thứ tự mảng. */
   players: Array<{ id: string; name: string; skin: DuckSkin }>;
 }
 

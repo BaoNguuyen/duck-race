@@ -89,7 +89,10 @@ export function LobbyPanel({ onRaceStart, onExit, onClient, onRoom }: Props) {
   const myId = clientRef.current?.myId() ?? null;
   const isAdmin = !!room && room.adminId !== null && room.adminId === myId;
   const myPlayer = room?.players.find(p => p.id === myId);
-  const allReady = room ? room.players.length >= 1 && room.players.every(p => p.ready) : false;
+  // Admin không chơi — chỉ tính người chơi thường
+  const racers = room ? room.players.filter(p => !p.isAdmin) : [];
+  const playerCount = racers.length;
+  const allReady = playerCount >= 2 && racers.every(p => p.ready);
 
   const leave = () => {
     clientRef.current?.leave();
@@ -106,7 +109,7 @@ export function LobbyPanel({ onRaceStart, onExit, onClient, onRoom }: Props) {
           <span className="lp-duck">🌐</span>
           <div>
             <div className="lp-title">PHÒNG {room.code}</div>
-            <div className="lp-sub">{room.players.length} người chơi</div>
+            <div className="lp-sub">{playerCount} người chơi{room.players.length > playerCount ? ' · 1 quản lý' : ''}</div>
           </div>
         </div>
 
@@ -129,14 +132,22 @@ export function LobbyPanel({ onRaceStart, onExit, onClient, onRoom }: Props) {
                 {p.isAdmin ? '👑 ' : ''}{p.name}
                 {p.id === myPlayer?.id ? ' (bạn)' : ''}
               </span>
-              <span className={`room-ready${p.ready ? ' on' : ''}`}>
-                {p.ready ? '✓ Sẵn sàng' : '… chờ'}
-              </span>
+              {p.isAdmin ? (
+                <span className="room-ready admin">QUẢN LÝ</span>
+              ) : (
+                <span className={`room-ready${p.ready ? ' on' : ''}`}>
+                  {p.ready ? '✓ Sẵn sàng' : '… chờ'}
+                </span>
+              )}
             </div>
           ))}
         </div>
 
-        {myPlayer?.ready ? (
+        {isAdmin ? (
+          <div className="lp-hint" style={{ textAlign: 'center' }}>
+            👑 Bạn là quản lý phòng — không tham gia đua, chỉ bắt đầu khi mọi người sẵn sàng
+          </div>
+        ) : myPlayer?.ready ? (
           <button className="lp-start-btn" onClick={() => clientRef.current?.setReady(false)}>
             ✓ ĐÃ SẴN SÀNG — BỎ CHỌN
           </button>
@@ -160,8 +171,8 @@ export function LobbyPanel({ onRaceStart, onExit, onClient, onRoom }: Props) {
               <button className="lp-wbtn" disabled={winnerCount <= 1}
                 onClick={() => setWinnerCount(w => Math.max(1, w - 1))}>−</button>
               <span className="lp-wnum">{winnerCount}</span>
-              <button className="lp-wbtn" disabled={winnerCount >= room.players.length - 1}
-                onClick={() => setWinnerCount(w => Math.min(room.players.length - 1, w + 1))}>+</button>
+              <button className="lp-wbtn" disabled={winnerCount >= Math.max(1, playerCount - 1)}
+                onClick={() => setWinnerCount(w => Math.min(Math.max(1, playerCount - 1), w + 1))}>+</button>
               <span className="lp-hint" style={{ marginLeft: 8 }}>người thắng</span>
             </div>
             <label className="lp-elim-toggle" style={{ marginTop: 8 }}>
@@ -170,11 +181,12 @@ export function LobbyPanel({ onRaceStart, onExit, onClient, onRoom }: Props) {
               <span>Loại người thắng sang vòng sau</span>
             </label>
             <button className="lp-start-btn" style={{ marginTop: 10 }}
-              disabled={room.players.length < 2 || !allReady}
+              disabled={playerCount < 2 || !allReady}
               onClick={() => clientRef.current?.startRace(duration, winnerCount, eliminate)}>
-              🏁 BẮT ĐẦU ({room.players.length} vịt)
+              🏁 BẮT ĐẦU ({playerCount} vịt)
             </button>
-            {!allReady && <div className="lp-warn">Chờ mọi người sẵn sàng…</div>}
+            {playerCount < 2 && <div className="lp-warn">Cần ít nhất 2 người chơi…</div>}
+            {playerCount >= 2 && !allReady && <div className="lp-warn">Chờ mọi người sẵn sàng…</div>}
           </div>
         )}
 
@@ -218,6 +230,9 @@ export function LobbyPanel({ onRaceStart, onExit, onClient, onRoom }: Props) {
       <button className="lp-start-btn" disabled={!name.trim() || busy} onClick={doCreate}>
         🏠 TẠO PHÒNG
       </button>
+      <div className="lp-hint" style={{ textAlign: 'center' }}>
+        Người tạo phòng sẽ làm <b>quản lý</b> — không điều khiển vịt
+      </div>
 
       <div className="lp-section" style={{ marginTop: 6 }}>
         <div className="lp-label">Hoặc vào phòng có sẵn</div>
